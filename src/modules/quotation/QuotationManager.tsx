@@ -44,6 +44,7 @@ export default function QuotationManager({
 
   // Form Fields State
   const [clientId, setClientId] = useState("");
+  const [clientNameInput, setClientNameInput] = useState("");
   const [validDays, setValidDays] = useState(30);
   const [quoteItems, setQuoteItems] = useState<Omit<QuoteItem, "totalPrice">[]>([]);
   const [discount, setDiscount] = useState<number>(0);
@@ -82,7 +83,9 @@ export default function QuotationManager({
 
   // Open Create Form
   const handleOpenCreate = () => {
-    setClientId(clients[0]?.id || "");
+    const firstClient = clients[0];
+    setClientId(firstClient?.id || "custom");
+    setClientNameInput(firstClient?.companyName || "");
     setValidDays(30);
     setQuoteItems([]);
     setDiscount(0);
@@ -144,8 +147,8 @@ export default function QuotationManager({
   // Submit Draft
   const handleSaveQuote = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!clientId) {
-      alert("Please select a client hotel first.");
+    if (!clientNameInput.trim()) {
+      alert("Please specify a target client hotel.");
       return;
     }
     if (quoteItems.length === 0) {
@@ -153,8 +156,10 @@ export default function QuotationManager({
       return;
     }
 
-    const client = clients.find(c => c.id === clientId);
-    if (!client) return;
+    // Try to match with existing client
+    const matchedClient = clients.find(c => c.id === clientId || c.companyName.toLowerCase() === clientNameInput.trim().toLowerCase());
+    const finalClientId = matchedClient ? matchedClient.id : "custom";
+    const finalClientName = matchedClient ? matchedClient.companyName : clientNameInput.trim();
 
     // Format final items
     const finalItems: QuoteItem[] = quoteItems.map(item => ({
@@ -166,8 +171,8 @@ export default function QuotationManager({
     const validUntil = new Date(Date.now() + validDays * 24 * 60 * 60 * 1000).toISOString();
 
     await onAddQuote({
-      clientId,
-      clientName: client.companyName,
+      clientId: finalClientId,
+      clientName: finalClientName,
       status,
       date,
       validUntil,
@@ -211,10 +216,18 @@ export default function QuotationManager({
         // Pre-fill fields
         if (data.clientId) {
           setClientId(data.clientId);
+          const matched = clients.find(c => c.id === data.clientId);
+          if (matched) setClientNameInput(matched.companyName);
         } else if (data.clientName) {
+          setClientNameInput(data.clientName);
           // Find matching client by name
           const match = clients.find(c => c.companyName.toLowerCase().includes(data.clientName.toLowerCase()));
-          if (match) setClientId(match.id);
+          if (match) {
+            setClientId(match.id);
+            setClientNameInput(match.companyName);
+          } else {
+            setClientId("custom");
+          }
         }
 
         if (data.notes) {
@@ -465,17 +478,30 @@ export default function QuotationManager({
                 {/* Section 1: Client and dates */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-natural-light/60 p-4 rounded-2xl border border-natural-border-light">
                   <div>
-                    <label className="block text-[10px] font-bold text-natural-muted uppercase tracking-wider mb-1">Target Client Hotel</label>
-                    <select
-                      value={clientId}
+                    <label className="block text-[10px] font-bold text-natural-muted uppercase tracking-wider mb-1">Target Client Hotel (Select or Type Custom)</label>
+                    <input
+                      type="text"
+                      list="client-hotels-datalist"
                       required
-                      onChange={(e) => setClientId(e.target.value)}
-                      className="w-full px-2.5 py-2 text-xs border border-natural-border rounded-xl bg-white focus:outline-none text-natural-dark cursor-pointer"
-                    >
+                      value={clientNameInput}
+                      placeholder="e.g. Hilton Addis Ababa"
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setClientNameInput(val);
+                        const match = clients.find(c => c.companyName.toLowerCase() === val.toLowerCase());
+                        if (match) {
+                          setClientId(match.id);
+                        } else {
+                          setClientId("custom");
+                        }
+                      }}
+                      className="w-full px-3 py-2 text-xs border border-natural-border rounded-xl bg-white focus:outline-none focus:border-natural-accent text-natural-dark font-medium"
+                    />
+                    <datalist id="client-hotels-datalist">
                       {clients.map(c => (
-                        <option key={c.id} value={c.id}>{c.companyName}</option>
+                        <option key={c.id} value={c.companyName} />
                       ))}
-                    </select>
+                    </datalist>
                   </div>
 
                   <div>

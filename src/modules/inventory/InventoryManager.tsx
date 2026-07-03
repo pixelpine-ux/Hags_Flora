@@ -166,6 +166,12 @@ export default function InventoryManager({
     e.preventDefault();
     if (!activeProduct || adjustChange === 0) return;
     
+    const newTotal = activeProduct.quantity + Number(adjustChange);
+    if (newTotal < 0) {
+      alert("Error: Stock level cannot be adjusted below zero.");
+      return;
+    }
+    
     await onAdjustStock(activeProduct.id, Number(adjustChange), adjustReason);
     setIsAdjustOpen(false);
   };
@@ -791,9 +797,14 @@ export default function InventoryManager({
                     className="w-full px-3 py-2.5 text-xs bg-white border border-natural-border rounded-xl focus:outline-none focus:border-natural-accent font-mono text-center text-sm font-bold text-natural-dark"
                   />
                   <div className="text-xs font-bold text-natural-muted bg-natural-light px-3.5 py-2.5 border border-natural-border-light rounded-xl shrink-0 font-mono">
-                    New total: <strong className="text-natural-accent">{activeProduct.quantity + Number(adjustChange)}</strong>
+                    New total: <strong className={activeProduct.quantity + Number(adjustChange) < 0 ? "text-red-500 font-extrabold" : "text-natural-accent"}>{activeProduct.quantity + Number(adjustChange)}</strong>
                   </div>
                 </div>
+                {activeProduct.quantity + Number(adjustChange) < 0 && (
+                  <p className="text-[10px] text-red-500 font-bold mt-2 animate-pulse">
+                    ⚠️ Error: Adjusted quantity cannot go below zero (Insufficient stock available).
+                  </p>
+                )}
                 <p className="text-[10px] text-natural-muted mt-2 leading-relaxed">Use negative values for stock write-offs, damaged items, or client hotel dispatches (e.g., -50).</p>
               </div>
 
@@ -819,8 +830,8 @@ export default function InventoryManager({
                 </button>
                 <button
                   type="submit"
-                  disabled={adjustChange === 0}
-                  className="px-5 py-2.5 bg-natural-primary hover:bg-natural-hover text-white rounded-full text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+                  disabled={adjustChange === 0 || activeProduct.quantity + Number(adjustChange) < 0}
+                  className="px-5 py-2.5 bg-natural-primary hover:bg-natural-hover text-white rounded-full text-xs font-semibold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Execute Adjustment
                 </button>

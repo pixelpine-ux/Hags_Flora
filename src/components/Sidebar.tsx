@@ -8,16 +8,20 @@ import {
   History, 
   Sparkles,
   ChevronRight,
-  Building2
+  Building2,
+  Calendar,
+  RotateCcw
 } from "lucide-react";
+import Logo from "./Logo";
 
 interface SidebarProps {
   currentTab: string;
   setCurrentTab: (tab: string) => void;
   lowStockCount: number;
+  onResetData?: () => Promise<void>;
 }
 
-export default function Sidebar({ currentTab, setCurrentTab, lowStockCount }: SidebarProps) {
+export default function Sidebar({ currentTab, setCurrentTab, lowStockCount, onResetData }: SidebarProps) {
   const menuItems = [
     { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
     { id: "inventory", label: "Inventory", icon: Package, badge: lowStockCount > 0 ? lowStockCount : undefined },
@@ -25,14 +29,14 @@ export default function Sidebar({ currentTab, setCurrentTab, lowStockCount }: Si
     { id: "clients", label: "Client Hotels", icon: Users },
     { id: "suppliers", label: "Suppliers", icon: Truck },
     { id: "logs", label: "Stock Ledger", icon: History },
+    { id: "calendar", label: "Calendar Reports", icon: Calendar },
   ];
 
   return (
     <aside id="sidebar-container" className="w-64 bg-natural-primary flex flex-col h-screen shrink-0 border-r border-natural-hover">
       {/* Brand Header */}
-      <div id="sidebar-header" className="p-8">
-        <h1 className="text-2xl font-serif italic text-natural-sand tracking-tight">Hags Flora</h1>
-        <p className="text-[10px] uppercase tracking-[0.2em] text-natural-accent mt-1 font-semibold">Hotel Amenities & Supplies</p>
+      <div id="sidebar-header" className="p-6 border-b border-natural-hover/30 mb-4 shrink-0">
+        <Logo showText={true} size="md" darkBg={true} />
       </div>
 
       {/* Navigation */}
@@ -68,6 +72,24 @@ export default function Sidebar({ currentTab, setCurrentTab, lowStockCount }: Si
           );
         })}
       </nav>
+
+      {/* Reset demo db container */}
+      {onResetData && (
+        <div className="px-4 pb-2">
+          <button
+            onClick={async () => {
+              if (confirm("Are you sure you want to reset all Hags Flora ERP ledger data? This will restore all inventories, quotations, logs, clients, and suppliers to the clean default seed database.")) {
+                await onResetData();
+              }
+            }}
+            className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-red-500/10 border border-red-500/20 text-red-300 hover:bg-red-500/25 hover:text-white rounded-xl text-xs font-semibold cursor-pointer transition-all"
+            title="Reset ERP Database to original seeds"
+          >
+            <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+            <span>Reset Demo Database</span>
+          </button>
+        </div>
+      )}
 
       {/* AI Assistant Quick Indicator / Settings */}
       <div className="px-4 py-3">

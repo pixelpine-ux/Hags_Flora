@@ -14,6 +14,7 @@ import QuotationManager from "./modules/quotation/QuotationManager";
 import ClientsView from "./components/ClientsView";
 import SuppliersView from "./components/SuppliersView";
 import StockLogsView from "./components/StockLogsView";
+import CalendarReportsView from "./components/CalendarReportsView";
 
 import { 
   Product, 
@@ -221,6 +222,20 @@ export default function App() {
     }
   };
 
+  const handleResetData = async () => {
+    try {
+      const res = await fetch("/api/reset", {
+        method: "POST"
+      });
+      if (!res.ok) throw new Error("Could not reset database.");
+      alert("ERP Database has been successfully reset to standard demo seeds.");
+      await fetchAllData();
+      setCurrentTab("dashboard");
+    } catch (e: any) {
+      alert(e.message || "Reset failed.");
+    }
+  };
+
   // ----------------------------------------------------
   // Dynamic Views router
   // ----------------------------------------------------
@@ -280,6 +295,14 @@ export default function App() {
             logs={logs}
           />
         );
+      case "calendar":
+        return (
+          <CalendarReportsView
+            quotes={quotes}
+            logs={logs}
+            products={products}
+          />
+        );
       default:
         return <div className="text-sm p-8 text-slate-400">View under active construction.</div>;
     }
@@ -296,6 +319,7 @@ export default function App() {
         currentTab={currentTab} 
         setCurrentTab={setCurrentTab} 
         lowStockCount={lowStockCount} 
+        onResetData={handleResetData}
       />
 
       {/* Main Panel */}

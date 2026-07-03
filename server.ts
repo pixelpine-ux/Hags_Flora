@@ -492,8 +492,12 @@ app.post("/api/products/stock-adjust", (req: Request, res: Response) => {
     return;
   }
   
+  if (product.quantity + change < 0) {
+    res.status(400).json({ error: "Operation blocked: Adjusted stock cannot be negative. Insufficient inventory available." });
+    return;
+  }
+  
   product.quantity += change;
-  if (product.quantity < 0) product.quantity = 0; // cannot go negative
 
   const log: StockLog = {
     id: `log-${Date.now()}`,
@@ -660,6 +664,16 @@ app.put("/api/quotes/:id", (req: Request, res: Response) => {
   db.quotes[index] = updated;
   saveDB(db);
   res.json(updated);
+});
+
+// Reset Database to INITIAL_DATABASE baseline
+app.post("/api/reset", (req: Request, res: Response) => {
+  try {
+    fs.writeFileSync(DATA_FILE, JSON.stringify(INITIAL_DATABASE, null, 2));
+    res.json({ success: true, message: "Database has been successfully reset to standard demo seeds." });
+  } catch (error: any) {
+    res.status(500).json({ error: "Failed to reset database", details: error.message });
+  }
 });
 
 // 7. Gemini AI ERP Assist Endpoint
