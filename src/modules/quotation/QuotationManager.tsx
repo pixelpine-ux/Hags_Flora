@@ -1,0 +1,815 @@
+import React, { useState } from "react";
+import { 
+  FileText, 
+  Plus, 
+  Search, 
+  Filter, 
+  Eye, 
+  Trash2, 
+  Printer, 
+  Sparkles, 
+  X, 
+  CheckCircle, 
+  FileSpreadsheet, 
+  Calendar,
+  DollarSign,
+  PlusCircle,
+  MinusCircle,
+  AlertCircle
+} from "lucide-react";
+import { Quote, Product, Client, QuoteItem, QuoteStatus } from "../../types";
+
+interface QuotationManagerProps {
+  quotes: Quote[];
+  products: Product[];
+  clients: Client[];
+  onAddQuote: (quote: Omit<Quote, "id" | "quoteNumber">) => Promise<void>;
+  onUpdateQuote: (id: string, quote: Partial<Quote>) => Promise<void>;
+}
+
+export default function QuotationManager({
+  quotes,
+  products,
+  clients,
+  onAddQuote,
+  onUpdateQuote
+}: QuotationManagerProps) {
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState("All");
+
+  // Modals and form state
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [activeQuote, setActiveQuote] = useState<Quote | null>(null);
+
+  // Form Fields State
+  const [clientId, setClientId] = useState("");
+  const [validDays, setValidDays] = useState(30);
+  const [quoteItems, setQuoteItems] = useState<Omit<QuoteItem, "totalPrice">[]>([]);
+  const [discount, setDiscount] = useState<number>(0);
+  const [notes, setNotes] = useState("");
+  const [status, setStatus] = useState<QuoteStatus>("Draft");
+
+  // AI Parser Text
+  const [aiInputText, setAiInputText] = useState("");
+  const [aiParsing, setAiParsing] = useState(false);
+  const [aiError, setAiError] = useState("");
+  const [aiSuccessMessage, setAiSuccessMessage] = useState("");
+
+  const formatCurrency = (val: number) => {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: "ETB",
+      minimumFractionDigits: 0,
+    }).format(val);
+  };
+
+  // Run Search/Filter for quotes
+  const filteredQuotes = quotes.filter(q => {
+    const matchesSearch = q.quoteNumber.toLowerCase().includes(searchTerm.toLowerCase()) || 
+                          q.clientName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                          (q.notes && q.notes.toLowerCase().includes(searchTerm.toLowerCase()));
+    
+    const matchesStatus = statusFilter === "All" || q.status === statusFilter;
+    return matchesSearch && matchesStatus;
+  });
+
+  // Calculate prices for the currently drafted items
+  const subtotal = quoteItems.reduce((sum, item) => sum + (item.quantity * item.unitPrice), 0);
+  const taxRate = 15; // Ethiopian standard VAT (15%)
+  const taxAmount = Math.max(0, (subtotal - discount) * (taxRate / 100));
+  const total = Math.max(0, subtotal - discount + taxAmount);
+
+  // Open Create Form
+  const handleOpenCreate = () => {
+    setClientId(clients[0]?.id || "");
+    setValidDays(30);
+    setQuoteItems([]);
+    setDiscount(0);
+    setNotes("Standard 30-day corporate credit terms. Thank you for doing business with Hags Flora.");
+    setStatus("Draft");
+    setAiInputText("");
+    setAiError("");
+    setAiSuccessMessage("");
+    setIsCreateOpen(true);
+  };
+
+  // Handle Add Item to currently building quote
+  const handleAddProductToQuote = (productId: string) => {
+    const prod = products.find(p => p.id === productId);
+    if (!prod) return;
+
+    // Check if product is already in the items
+    const exists = quoteItems.find(item => item.productId === productId);
+    if (exists) {
+      setQuoteItems(quoteItems.map(item => 
+        item.productId === productId 
+          ? { ...item, quantity: item.quantity + 50 } 
+          : item
+      ));
+    } else {
+      setQuoteItems([
+        ...quoteItems,
+        {
+          productId: prod.id,
+          productName: prod.name,
+          sku: prod.sku,
+          quantity: 100, // default quantity
+          unitPrice: prod.price
+        }
+      ]);
+    }
+  };
+
+  const handleUpdateItemQty = (productId: string, qty: number) => {
+    setQuoteItems(quoteItems.map(item => 
+      item.productId === productId 
+        ? { ...item, quantity: Math.max(1, qty) } 
+        : item
+    ));
+  };
+
+  const handleUpdateItemPrice = (productId: string, price: number) => {
+    setQuoteItems(quoteItems.map(item => 
+      item.productId === productId 
+        ? { ...item, unitPrice: Math.max(0, price) } 
+        : item
+    ));
+  };
+
+  const handleRemoveItem = (productId: string) => {
+    setQuoteItems(quoteItems.filter(item => item.productId !== productId));
+  };
+
+  // Submit Draft
+  const handleSaveQuote = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!clientId) {
+      alert("Please select a client hotel first.");
+      return;
+    }
+    if (quoteItems.length === 0) {
+      alert("Please add at least one hospitality supply item to the quotation.");
+      return;
+    }
+
+    const client = clients.find(c => c.id === clientId);
+    if (!client) return;
+
+    // Format final items
+    const finalItems: QuoteItem[] = quoteItems.map(item => ({
+      ...item,
+      totalPrice: item.quantity * item.unitPrice
+    }));
+
+    const date = new Date().toISOString();
+    const validUntil = new Date(Date.now() + validDays * 24 * 60 * 60 * 1000).toISOString();
+
+    await onAddQuote({
+      clientId,
+      clientName: client.companyName,
+      status,
+      date,
+      validUntil,
+      items: finalItems,
+      subtotal,
+      discount,
+      taxRate,
+      taxAmount,
+      total,
+      notes,
+      createdBy: "Lead Sales Coordinator"
+    });
+
+    setIsCreateOpen(false);
+  };
+
+  // AI-Assisted Quote Parser (Calls /api/gemini/assist on backend)
+  const handleAIParseRequest = async () => {
+    if (!aiInputText.trim()) {
+      setAiError("Please paste a request text first (e.g. an email, invoice notes, or purchase request).");
+      return;
+    }
+
+    setAiParsing(true);
+    setAiError("");
+    setAiSuccessMessage("");
+
+    try {
+      const response = await fetch("/api/gemini/assist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt: aiInputText,
+          type: "quotation"
+        })
+      });
+
+      const data = await response.json();
+
+      if (response.ok && data) {
+        // Pre-fill fields
+        if (data.clientId) {
+          setClientId(data.clientId);
+        } else if (data.clientName) {
+          // Find matching client by name
+          const match = clients.find(c => c.companyName.toLowerCase().includes(data.clientName.toLowerCase()));
+          if (match) setClientId(match.id);
+        }
+
+        if (data.notes) {
+          setNotes(data.notes);
+        }
+
+        if (data.items && Array.isArray(data.items)) {
+          // Map to building items
+          const parsedItems = data.items.map((item: any) => {
+            // Find registered product if exists
+            const matchedProduct = products.find(p => p.sku === item.sku || p.name.toLowerCase().includes(item.productName.toLowerCase()));
+            return {
+              productId: matchedProduct ? matchedProduct.id : `new-${Date.now()}-${item.sku}`,
+              productName: item.productName,
+              sku: item.sku || "HF-NEW",
+              quantity: item.quantity || 100,
+              unitPrice: item.unitPrice || 50
+            };
+          });
+
+          setQuoteItems(parsedItems);
+          setAiSuccessMessage(`Successfully matched ${parsedItems.length} products to inventory! Please review before saving.`);
+        } else {
+          setAiError("AI generated response but no products could be parsed correctly.");
+        }
+      } else {
+        setAiError(data.error || "Failed to process text. Ensure your Gemini API Key is configured.");
+      }
+    } catch (err) {
+      setAiError("Connection error while calling Gemini AI assistant. Please try again.");
+    } finally {
+      setAiParsing(false);
+    }
+  };
+
+  // Update Status of an existing Quote
+  const handleUpdateStatus = async (quoteId: string, newStatus: QuoteStatus) => {
+    await onUpdateQuote(quoteId, { status: newStatus });
+  };
+
+  // Open Receipt Print Preview Document
+  const handleOpenPreview = (quote: Quote) => {
+    setActiveQuote(quote);
+    setIsPreviewOpen(true);
+  };
+
+  return (
+    <div id="quotations-view-root" className="space-y-8 animate-in fade-in duration-200">
+      
+      {/* Header Panel */}
+      <div id="quotation-header" className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-serif text-natural-dark tracking-tight">Quotation Management Portal</h2>
+          <p className="text-xs text-natural-muted">Create, manage status, print corporate PDF receipts, or use AI to parse request emails.</p>
+        </div>
+        
+        <button
+          id="new-quote-launcher-btn"
+          onClick={handleOpenCreate}
+          className="px-5 py-2.5 bg-natural-accent hover:opacity-90 text-white rounded-full text-xs font-semibold flex items-center gap-2 shadow-sm cursor-pointer self-start md:self-auto transition-all"
+        >
+          <Plus className="h-4 w-4" /> Create Sales Quotation
+        </button>
+      </div>
+
+      {/* Main Filter and Search Bar */}
+      <div id="quotation-filters" className="bg-white p-5 rounded-[32px] border border-natural-border shadow-sm flex flex-col md:flex-row items-center gap-4">
+        <div className="relative flex-1 w-full">
+          <Search className="absolute left-4 top-3.5 h-4 w-4 text-natural-muted" />
+          <input
+            type="text"
+            placeholder="Search quotations by quote reference, hotel name..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full pl-11 pr-4 py-2.5 text-xs bg-natural-light/50 border border-natural-border rounded-xl focus:outline-none focus:border-natural-accent text-natural-dark"
+          />
+        </div>
+
+        <div className="flex items-center gap-2 w-full md:w-auto shrink-0">
+          <Filter className="h-4 w-4 text-natural-muted shrink-0" />
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="w-full md:w-44 px-3 py-2.5 text-xs bg-white border border-natural-border rounded-xl focus:outline-none focus:border-natural-accent text-natural-dark cursor-pointer"
+          >
+            <option value="All">All Statuses</option>
+            <option value="Draft">Draft</option>
+            <option value="Sent">Sent</option>
+            <option value="Accepted">Accepted</option>
+            <option value="Declined">Declined</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Quotation Table/Cards List */}
+      <div id="quotation-table-container" className="bg-white rounded-[32px] border border-natural-border shadow-sm overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-natural-light/75 border-b border-natural-border text-[10px] font-bold text-natural-muted uppercase tracking-wider">
+                <th className="p-4 pl-6">Quote Number</th>
+                <th className="p-4">Client Hotel</th>
+                <th className="p-4">Date</th>
+                <th className="p-4">Validity</th>
+                <th className="p-4 text-right">Total Offer</th>
+                <th className="p-4 text-center">Status</th>
+                <th className="p-4 pr-6 text-center">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-natural-border-light text-xs">
+              {filteredQuotes.map((q) => (
+                <tr key={q.id} id={`quote-row-${q.id}`} className="hover:bg-natural-light/40 transition-colors">
+                  <td className="p-4 pl-6 font-mono font-bold text-natural-dark">
+                    {q.quoteNumber}
+                  </td>
+                  <td className="p-4 font-serif font-bold text-natural-dark">
+                    {q.clientName}
+                  </td>
+                  <td className="p-4 text-natural-muted">
+                    {new Date(q.date).toLocaleDateString()}
+                  </td>
+                  <td className="p-4 text-natural-muted">
+                    {new Date(q.validUntil).toLocaleDateString()}
+                  </td>
+                  <td className="p-4 text-right font-mono font-bold text-natural-dark">
+                    {formatCurrency(q.total)}
+                  </td>
+                  <td className="p-4 text-center">
+                    <span className={`inline-flex px-3 py-1 rounded-full text-[10px] font-bold ${
+                      q.status === 'Accepted' ? 'bg-natural-light text-natural-accent border border-natural-border' :
+                      q.status === 'Sent' ? 'bg-amber-50 text-amber-700 border border-amber-200' :
+                      q.status === 'Declined' ? 'bg-red-50 text-red-600 border border-red-200' :
+                      'bg-slate-50 text-slate-500 border border-slate-200'
+                    }`}>
+                      {q.status}
+                    </span>
+                  </td>
+                  <td className="p-4 pr-6">
+                    <div className="flex items-center justify-center gap-2">
+                      {/* Quick Print/View Formal Receipt */}
+                      <button
+                        id={`print-quote-btn-${q.id}`}
+                        onClick={() => handleOpenPreview(q)}
+                        className="px-4 py-2 border border-natural-border hover:bg-natural-light text-natural-dark hover:text-natural-accent rounded-full flex items-center gap-1.5 cursor-pointer transition font-semibold text-xs"
+                      >
+                        <Eye className="h-3.5 w-3.5" /> View Receipt
+                      </button>
+
+                      {/* Status quick transitions */}
+                      <select
+                        id={`change-status-${q.id}`}
+                        value={q.status}
+                        onChange={(e) => handleUpdateStatus(q.id, e.target.value as QuoteStatus)}
+                        className="px-2 py-1.5 text-[11px] border border-natural-border rounded-xl bg-white text-natural-dark focus:outline-none cursor-pointer"
+                      >
+                        <option value="Draft">Draft</option>
+                        <option value="Sent">Sent</option>
+                        <option value="Accepted">✓ Accept</option>
+                        <option value="Declined">✗ Decline</option>
+                      </select>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+
+              {filteredQuotes.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="text-center p-12 text-natural-muted font-serif italic text-sm">
+                    No quotations registered matching filters.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* ======================================================== */}
+      {/* 1. Modal Dialog: Create / Draft Quote */}
+      {/* ======================================================== */}
+      {isCreateOpen && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-[32px] w-full max-w-5xl h-[90vh] overflow-hidden shadow-2xl border border-natural-border animate-in fade-in zoom-in-95 duration-150 flex flex-col">
+            
+            {/* Header */}
+            <div className="p-6 bg-natural-primary text-white flex items-center justify-between shrink-0">
+              <div className="space-y-1">
+                <h3 className="font-serif text-lg text-natural-sand">Draft Corporate Sales Quotation</h3>
+                <p className="text-[10px] text-natural-muted uppercase tracking-wider">Specify client details, supply list, and credit parameters.</p>
+              </div>
+              <button onClick={() => setIsCreateOpen(false)} className="text-natural-sand hover:text-white cursor-pointer p-1.5 rounded-xl hover:bg-natural-hover">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Split Grid Content: AI Assistant vs Form builder */}
+            <div className="flex-1 overflow-y-auto p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+              
+              {/* Left Side: AI smart parse assist bento (4 cols) */}
+              <div className="lg:col-span-4 bg-natural-light/80 p-5 rounded-[24px] border border-natural-border flex flex-col justify-between h-fit gap-4">
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <div className="p-1 rounded bg-natural-accent text-white">
+                      <Sparkles className="h-4 w-4" />
+                    </div>
+                    <h4 className="text-xs font-bold text-natural-dark uppercase tracking-wider">AI Quote Draft Assistant</h4>
+                  </div>
+                  <p className="text-[11px] text-natural-muted leading-relaxed">
+                    Paste raw customer procurement emails or verbal specifications here. Our server-side Gemini will parse the text and map items to existing products.
+                  </p>
+                  
+                  <textarea
+                    rows={8}
+                    placeholder="Example: 'Hi, Helen from Hilton Hotel here. We need 300 bath towels and 500 slippers quickly, standard pricing...'"
+                    value={aiInputText}
+                    onChange={(e) => setAiInputText(e.target.value)}
+                    className="w-full p-3 text-xs bg-white border border-natural-border rounded-xl focus:outline-none focus:border-natural-accent placeholder-natural-muted text-natural-dark leading-relaxed font-mono"
+                  />
+
+                  {aiError && (
+                    <div className="p-3 bg-red-50 border border-red-100 rounded-xl flex items-start gap-2 text-[10px] text-red-700 leading-relaxed">
+                      <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-red-500" />
+                      <span>{aiError}</span>
+                    </div>
+                  )}
+
+                  {aiSuccessMessage && (
+                    <div className="p-3 bg-emerald-50 border border-emerald-100 rounded-xl text-[10px] text-emerald-800 leading-relaxed">
+                      {aiSuccessMessage}
+                    </div>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleAIParseRequest}
+                  disabled={aiParsing}
+                  className="w-full py-2.5 bg-natural-accent hover:opacity-90 disabled:opacity-50 text-white text-xs font-bold rounded-full flex items-center justify-center gap-2 transition shadow-sm cursor-pointer shrink-0"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  {aiParsing ? "AI Extraction Running..." : "Extract Products via AI"}
+                </button>
+              </div>
+
+              {/* Right Side: Primary Form Builder (8 cols) */}
+              <form onSubmit={handleSaveQuote} className="lg:col-span-8 space-y-6">
+                
+                {/* Section 1: Client and dates */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-natural-light/60 p-4 rounded-2xl border border-natural-border-light">
+                  <div>
+                    <label className="block text-[10px] font-bold text-natural-muted uppercase tracking-wider mb-1">Target Client Hotel</label>
+                    <select
+                      value={clientId}
+                      required
+                      onChange={(e) => setClientId(e.target.value)}
+                      className="w-full px-2.5 py-2 text-xs border border-natural-border rounded-xl bg-white focus:outline-none text-natural-dark cursor-pointer"
+                    >
+                      {clients.map(c => (
+                        <option key={c.id} value={c.id}>{c.companyName}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold text-natural-muted uppercase tracking-wider mb-1">Validity (Days)</label>
+                    <input
+                      type="number"
+                      min="5"
+                      max="180"
+                      required
+                      value={validDays}
+                      onChange={(e) => setValidDays(Number(e.target.value))}
+                      className="w-full px-2.5 py-2 text-xs border border-natural-border rounded-xl focus:outline-none font-mono text-natural-dark"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold text-natural-muted uppercase tracking-wider mb-1">Initial Status</label>
+                    <select
+                      value={status}
+                      onChange={(e) => setStatus(e.target.value as QuoteStatus)}
+                      className="w-full px-2.5 py-2 text-xs border border-natural-border rounded-xl bg-white focus:outline-none text-natural-dark cursor-pointer"
+                    >
+                      <option value="Draft">Draft</option>
+                      <option value="Sent">Sent</option>
+                      <option value="Accepted">Accepted (reserve stock)</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Section 2: Catalog Quick Adder */}
+                <div className="space-y-2">
+                  <span className="block text-[10px] font-bold text-natural-muted uppercase tracking-wider">Quick Add products from Catalog</span>
+                  <div className="flex flex-wrap gap-2 max-h-[110px] overflow-y-auto p-2 bg-natural-light/50 rounded-2xl border border-natural-border-light">
+                    {products.map(p => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => handleAddProductToQuote(p.id)}
+                        className="px-3 py-1 bg-white border border-natural-border hover:border-natural-accent text-natural-dark hover:text-natural-accent rounded-full text-[10px] font-semibold flex items-center gap-1.5 transition cursor-pointer"
+                      >
+                        <Plus className="h-3 w-3 shrink-0 text-natural-accent" />
+                        <span>{p.sku}</span>
+                        <span className="text-natural-muted">({p.quantity} left)</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Section 3: Added Items Table */}
+                <div className="space-y-2">
+                  <span className="block text-[10px] font-bold text-natural-muted uppercase tracking-wider">Selected quotation Items</span>
+                  <div className="border border-natural-border rounded-2xl overflow-hidden shadow-sm bg-white">
+                    <table className="w-full text-left">
+                      <thead>
+                        <tr className="bg-natural-light/70 border-b border-natural-border text-[10px] font-bold text-natural-muted uppercase tracking-wider">
+                          <th className="p-3 pl-4">Product Details</th>
+                          <th className="p-3 text-center" style={{ width: "130px" }}>Quantity</th>
+                          <th className="p-3 text-right" style={{ width: "130px" }}>Unit Price (ETB)</th>
+                          <th className="p-3 text-right" style={{ width: "120px" }}>Total (ETB)</th>
+                          <th className="p-3 text-center" style={{ width: "40px" }}></th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-natural-border-light text-xs">
+                        {quoteItems.map((item) => (
+                          <tr key={item.productId} className="hover:bg-natural-light/20">
+                            <td className="p-3 pl-4">
+                              <span className="text-[10px] font-mono font-bold text-natural-muted bg-natural-light border border-natural-border px-1.5 py-0.5 rounded-lg">
+                                {item.sku}
+                              </span>
+                              <div className="font-bold text-natural-dark mt-1.5">{item.productName}</div>
+                            </td>
+                            <td className="p-3">
+                              <input
+                                type="number"
+                                min="1"
+                                required
+                                value={item.quantity}
+                                onChange={(e) => handleUpdateItemQty(item.productId, parseInt(e.target.value) || 0)}
+                                className="w-full px-2.5 py-1 text-center bg-white border border-natural-border rounded-xl font-mono text-natural-dark"
+                              />
+                            </td>
+                            <td className="p-3">
+                              <input
+                                type="number"
+                                min="0"
+                                step="0.1"
+                                required
+                                value={item.unitPrice}
+                                onChange={(e) => handleUpdateItemPrice(item.productId, parseFloat(e.target.value) || 0)}
+                                className="w-full px-2.5 py-1 text-right bg-white border border-natural-border rounded-xl font-mono text-natural-dark"
+                              />
+                            </td>
+                            <td className="p-3 text-right font-mono font-bold text-natural-dark">
+                              {formatCurrency(item.quantity * item.unitPrice)}
+                            </td>
+                            <td className="p-3 text-center">
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveItem(item.productId)}
+                                className="text-natural-muted hover:text-red-500 p-1.5 rounded-lg hover:bg-red-50 transition cursor-pointer"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+
+                        {quoteItems.length === 0 && (
+                          <tr>
+                            <td colSpan={5} className="text-center p-8 text-natural-muted font-serif italic text-xs">
+                              No items selected yet. Click quick tags above or parse an email via AI to draft.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* Section 4: Terms and Pricing Summary */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {/* Notes / Special terms */}
+                  <div>
+                    <label className="block text-[10px] font-bold text-natural-muted uppercase tracking-wider mb-1.5">Quotation Notes / Terms</label>
+                    <textarea
+                      rows={4}
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      className="w-full p-3 text-xs bg-white border border-natural-border rounded-xl focus:outline-none focus:border-natural-accent leading-relaxed text-natural-dark"
+                    />
+                  </div>
+
+                  {/* Calculations breakdown */}
+                  <div className="bg-natural-light/50 p-5 rounded-2xl border border-natural-border-light text-xs space-y-3">
+                    <div className="flex justify-between">
+                      <span className="text-natural-muted font-medium">Subtotal</span>
+                      <span className="font-mono font-bold text-natural-dark">{formatCurrency(subtotal)}</span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="text-natural-muted font-medium shrink-0">Flat Discount (ETB)</span>
+                      <input
+                        type="number"
+                        min="0"
+                        value={discount || ""}
+                        onChange={(e) => setDiscount(Math.max(0, parseFloat(e.target.value) || 0))}
+                        className="w-32 px-2.5 py-1 text-right border border-natural-border rounded-xl bg-white font-mono text-natural-dark"
+                      />
+                    </div>
+
+                    <div className="flex justify-between">
+                      <span className="text-natural-muted font-medium">VAT (15% standard)</span>
+                      <span className="font-mono font-bold text-natural-dark">{formatCurrency(taxAmount)}</span>
+                    </div>
+
+                    <div className="pt-2.5 border-t border-natural-border flex justify-between items-baseline">
+                      <span className="text-natural-dark font-bold text-xs uppercase tracking-wider">Total Estimate</span>
+                      <span className="font-mono font-extrabold text-base text-natural-accent">{formatCurrency(total)}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Actions Footer */}
+                <div className="flex justify-end gap-3 pt-6 border-t border-natural-border shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setIsCreateOpen(false)}
+                    className="px-5 py-2.5 border border-natural-border text-natural-dark rounded-full text-xs font-semibold hover:bg-natural-light transition cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-5 py-2.5 bg-natural-accent hover:opacity-90 text-white rounded-full text-xs font-bold transition shadow-sm cursor-pointer"
+                  >
+                    Finalize & Create Quotation
+                  </button>
+                </div>
+
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ======================================================== */}
+      {/* 2. Modal Dialog: Corporate Print Preview Receipt */}
+      {/* ======================================================== */}
+      {isPreviewOpen && activeQuote && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-[32px] w-full max-w-3xl overflow-hidden shadow-2xl border border-natural-border animate-in fade-in zoom-in-95 duration-150 my-8">
+            
+            {/* Action Bar */}
+            <div className="p-4 bg-natural-primary text-white flex items-center justify-between print:hidden shrink-0">
+              <span className="text-[10px] font-bold font-mono text-natural-sand tracking-widest uppercase">Official corporate preview</span>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => window.print()}
+                  className="px-4 py-2 bg-natural-accent hover:opacity-90 text-white rounded-full text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shadow-sm"
+                >
+                  <Printer className="h-3.5 w-3.5" /> Print / PDF Export
+                </button>
+                <button onClick={() => setIsPreviewOpen(false)} className="text-natural-sand hover:text-white cursor-pointer p-1.5 hover:bg-natural-hover rounded-xl">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Print Area */}
+            <div id="print-area" className="p-10 space-y-8 bg-white text-natural-dark font-sans print:p-0">
+              
+              {/* Header block */}
+              <div className="flex justify-between items-start border-b border-natural-border-light pb-6">
+                <div>
+                  <h1 className="text-2xl font-serif italic text-natural-primary tracking-tight">Hags Flora</h1>
+                  <p className="text-[9px] text-natural-muted font-bold tracking-[0.2em] uppercase mt-1">Hotel Amenities & Hospitality Supplies PLC</p>
+                  
+                  <div className="text-[10px] text-natural-muted space-y-0.5 mt-4 leading-relaxed">
+                    <p>Bole Sub City, Woreda 03, Addis Ababa, Ethiopia</p>
+                    <p>Phone: +251-11-661-0011 | Email: sales@hagsflora.com</p>
+                    <p>TIN: 1000760922570</p>
+                  </div>
+                </div>
+
+                <div className="text-right">
+                  <span className="text-2xl font-serif tracking-widest uppercase text-natural-muted italic">QUOTATION</span>
+                  <span className="font-mono text-xs font-bold text-natural-accent bg-natural-light border border-natural-border px-2.5 py-1 rounded-lg block mt-2 text-right w-fit ml-auto">
+                    {activeQuote.quoteNumber}
+                  </span>
+                  <div className="text-[11px] text-natural-muted space-y-0.5 mt-4">
+                    <p>Date: <strong>{new Date(activeQuote.date).toLocaleDateString()}</strong></p>
+                    <p>Valid Until: <strong>{new Date(activeQuote.validUntil).toLocaleDateString()}</strong></p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Client block */}
+              <div className="grid grid-cols-2 gap-8 text-xs">
+                <div className="bg-natural-light p-4 rounded-2xl border border-natural-border-light space-y-1">
+                  <span className="text-[9px] font-bold text-natural-muted uppercase tracking-wider">Prepared For Client:</span>
+                  <p className="font-serif font-bold text-natural-primary text-sm">{activeQuote.clientName}</p>
+                  <p className="text-natural-muted">Corporate Procurement Department</p>
+                  <p className="text-natural-muted font-mono text-[10px] opacity-70">Ref ID: {activeQuote.clientId}</p>
+                </div>
+                <div className="bg-natural-light p-4 rounded-2xl border border-natural-border-light space-y-1">
+                  <span className="text-[9px] font-bold text-natural-muted uppercase tracking-wider">Payment Terms:</span>
+                  <p className="font-bold text-natural-primary">Bank Transfer / Corporate Credit</p>
+                  <p className="text-natural-muted">Subject to standard delivery timeline.</p>
+                  <p className="text-natural-muted text-[10px] opacity-70 font-mono">Currency: Ethiopian Birr (ETB)</p>
+                </div>
+              </div>
+
+              {/* Items list */}
+              <div className="space-y-2">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-natural-primary text-white text-[9px] font-bold uppercase tracking-wider">
+                      <th className="p-3 pl-4 rounded-l-xl">Product SKU</th>
+                      <th className="p-3">Item Specification</th>
+                      <th className="p-3 text-center" style={{ width: "80px" }}>Qty</th>
+                      <th className="p-3 text-right" style={{ width: "120px" }}>Unit Price</th>
+                      <th className="p-3 text-right pr-4 rounded-r-xl" style={{ width: "120px" }}>Total (ETB)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-natural-border-light">
+                    {activeQuote.items.map((item, idx) => (
+                      <tr key={idx} className="hover:bg-natural-light/20">
+                        <td className="p-3 pl-4 font-mono font-bold text-natural-muted">{item.sku}</td>
+                        <td className="p-3 font-serif font-medium text-natural-dark">{item.productName}</td>
+                        <td className="p-3 text-center font-mono text-natural-dark">{item.quantity}</td>
+                        <td className="p-3 text-right font-mono text-natural-dark">{formatCurrency(item.unitPrice)}</td>
+                        <td className="p-3 text-right pr-4 font-mono font-bold text-natural-dark">{formatCurrency(item.totalPrice)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Bottom calculations */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-6 pt-4 border-t border-natural-border-light">
+                <div className="md:col-span-7 space-y-2">
+                  <span className="text-[9px] font-bold text-natural-muted uppercase tracking-wider">Special Terms & Conditions:</span>
+                  <p className="text-xs text-natural-muted leading-relaxed bg-natural-light/60 p-4 rounded-2xl border border-natural-border-light">
+                    {activeQuote.notes || "No special conditions noted."}
+                  </p>
+                </div>
+
+                <div className="md:col-span-5 text-xs space-y-2.5">
+                  <div className="flex justify-between">
+                    <span className="text-natural-muted">Subtotal:</span>
+                    <span className="font-mono font-bold text-natural-dark">{formatCurrency(activeQuote.subtotal)}</span>
+                  </div>
+                  {activeQuote.discount > 0 && (
+                    <div className="flex justify-between text-red-600">
+                      <span>Discount deduction:</span>
+                      <span className="font-mono font-bold">-{formatCurrency(activeQuote.discount)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between">
+                    <span className="text-natural-muted">VAT ({activeQuote.taxRate}%):</span>
+                    <span className="font-mono font-bold text-natural-dark">{formatCurrency(activeQuote.taxAmount)}</span>
+                  </div>
+                  <div className="pt-2.5 border-t border-natural-border flex justify-between items-baseline text-sm font-bold text-natural-dark">
+                    <span className="font-bold uppercase tracking-wider text-xs">Grand Total:</span>
+                    <span className="font-mono text-lg font-bold text-natural-accent">{formatCurrency(activeQuote.total)}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Signatures */}
+              <div className="grid grid-cols-2 gap-12 pt-16 border-t border-natural-border-light text-xs">
+                <div className="text-center space-y-4">
+                  <div className="border-b border-natural-border w-48 mx-auto h-8 flex items-end justify-center font-serif text-[11px] italic text-natural-accent font-semibold">
+                    Mastewal Abebe
+                  </div>
+                  <span className="text-[9px] font-bold text-natural-muted uppercase tracking-wider">Hags Flora Sales Officer</span>
+                </div>
+                <div className="text-center space-y-4">
+                  <div className="border-b border-natural-border w-48 mx-auto h-8"></div>
+                  <span className="text-[9px] font-bold text-natural-muted uppercase tracking-wider">Customer Approval & Stamp</span>
+                </div>
+              </div>
+
+            </div>
+
+            {/* Footer */}
+            <div className="p-4 bg-natural-light/50 text-center text-[10px] text-natural-muted border-t border-natural-border-light print:hidden shrink-0">
+              Receipt generated by HAGS FLORA ERP. All pricing are in Ethiopian Birr (ETB).
+            </div>
+
+          </div>
+        </div>
+      )}
+
+    </div>
+  );
+}

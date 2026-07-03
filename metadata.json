@@ -1,0 +1,6 @@
+{
+  "name": "Hags Flora ERP",
+  "description": "Inventory & Quotation ERP platform for Hags Flora Hotel Amenities and Supplies PLC.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
