@@ -5,7 +5,8 @@ import {
   Bell, 
   RefreshCw, 
   AlertCircle,
-  Sparkles
+  Sparkles,
+  LogOut
 } from "lucide-react";
 import Sidebar from "./components/Sidebar";
 import DashboardView from "./components/DashboardView";
@@ -15,6 +16,7 @@ import ClientsView from "./components/ClientsView";
 import SuppliersView from "./components/SuppliersView";
 import StockLogsView from "./components/StockLogsView";
 import CalendarReportsView from "./components/CalendarReportsView";
+import PasscodeGate from "./components/PasscodeGate";
 
 import { 
   Product, 
@@ -26,6 +28,9 @@ import {
 } from "./types";
 
 export default function App() {
+  const [isAuthenticated, setIsAuthenticated] = useState(() => {
+    return localStorage.getItem("hags_flora_authenticated") === "true";
+  });
   const [currentTab, setCurrentTab] = useState("dashboard");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -88,8 +93,10 @@ export default function App() {
   };
 
   useEffect(() => {
-    fetchAllData();
-  }, []);
+    if (isAuthenticated) {
+      fetchAllData();
+    }
+  }, [isAuthenticated]);
 
   // Sync Stats helper
   const syncStats = async () => {
@@ -335,6 +342,10 @@ export default function App() {
     }))
   ].filter(n => !dismissedNotifications.includes(n.id));
 
+  if (!isAuthenticated) {
+    return <PasscodeGate onSuccess={() => setIsAuthenticated(true)} />;
+  }
+
   return (
     <div id="app-root-layout" className="flex h-screen bg-natural-bg overflow-hidden font-sans text-natural-dark animate-in fade-in duration-200">
       
@@ -479,6 +490,20 @@ export default function App() {
                 <p className="text-[10px] text-natural-muted font-semibold tracking-wider uppercase">Senior Sales Architect</p>
               </div>
             </div>
+
+            <span className="h-6 w-px bg-natural-border"></span>
+
+            {/* Quick Lock/Logout Button */}
+            <button 
+              onClick={() => {
+                localStorage.removeItem("hags_flora_authenticated");
+                setIsAuthenticated(false);
+              }}
+              className="p-1.5 hover:bg-red-50 text-natural-muted hover:text-red-600 rounded-xl transition cursor-pointer"
+              title="Lock Terminal (Sign Out)"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
           </div>
         </header>
 
@@ -596,7 +621,18 @@ export default function App() {
             </div>
 
             {/* Modal Actions */}
-            <div className="bg-natural-light/30 border-t border-natural-border px-8 py-4 flex justify-end">
+            <div className="bg-natural-light/30 border-t border-natural-border px-8 py-4 flex justify-between items-center">
+              <button 
+                type="button"
+                onClick={() => {
+                  localStorage.removeItem("hags_flora_authenticated");
+                  setIsAuthenticated(false);
+                  setIsProfileOpen(false);
+                }}
+                className="px-5 py-2.5 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold rounded-full transition cursor-pointer flex items-center gap-1.5 border border-red-200"
+              >
+                <LogOut className="w-3.5 h-3.5" /> Sign Out of Workspace
+              </button>
               <button 
                 onClick={() => setIsProfileOpen(false)}
                 className="px-5 py-2.5 bg-natural-primary hover:bg-natural-hover text-white text-xs font-bold rounded-full transition cursor-pointer"
