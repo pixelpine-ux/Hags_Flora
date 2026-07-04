@@ -329,28 +329,128 @@ const INITIAL_DATABASE: ERPDatabase = {
   ]
 };
 
-// Ensure database file exists or write initial seed
-function getDB(): ERPDatabase {
+let dbCache: ERPDatabase = INITIAL_DATABASE;
+let isFirestoreConnected = false;
+
+// Initialize Firestore on startup
+async function initFirestore() {
   try {
-    if (fs.existsSync(DATA_FILE)) {
-      const data = fs.readFileSync(DATA_FILE, "utf-8");
-      return JSON.parse(data);
+    const { Firestore } = await import("@google-cloud/firestore");
+    const firestore = new Firestore({
+      projectId: "gen-lang-client-0835699691",
+      databaseId: "ai-studio-hagsfloraerp-5de83cc5-2047-481e-abeb-8b898fc68010"
+    });
+
+    const productsColl = firestore.collection("products");
+    const snapshot = await productsColl.limit(1).get();
+
+    if (snapshot.empty) {
+      console.log("Firestore is empty. Seeding INITIAL_DATABASE to Firestore...");
+      // Seed all collections
+      for (const p of INITIAL_DATABASE.products) {
+        await firestore.collection("products").doc(p.id).set(p);
+      }
+      for (const c of INITIAL_DATABASE.clients) {
+        await firestore.collection("clients").doc(c.id).set(c);
+      }
+      for (const s of INITIAL_DATABASE.suppliers) {
+        await firestore.collection("suppliers").doc(s.id).set(s);
+      }
+      for (const q of INITIAL_DATABASE.quotes) {
+        await firestore.collection("quotes").doc(q.id).set(q);
+      }
+      for (const log of INITIAL_DATABASE.stockLogs) {
+        await firestore.collection("stockLogs").doc(log.id).set(log);
+      }
+      console.log("Seeding complete!");
+      dbCache = JSON.parse(JSON.stringify(INITIAL_DATABASE));
     } else {
-      fs.writeFileSync(DATA_FILE, JSON.stringify(INITIAL_DATABASE, null, 2));
-      return INITIAL_DATABASE;
+      console.log("Firestore contains data. Loading cache from Firestore...");
+      const productsSnap = await firestore.collection("products").get();
+      const clientsSnap = await firestore.collection("clients").get();
+      const suppliersSnap = await firestore.collection("suppliers").get();
+      const quotesSnap = await firestore.collection("quotes").get();
+      const stockLogsSnap = await firestore.collection("stockLogs").get();
+
+      const products: Product[] = [];
+      productsSnap.forEach(doc => products.push(doc.data() as Product));
+
+      const clients: Client[] = [];
+      clientsSnap.forEach(doc => clients.push(doc.data() as Client));
+
+      const suppliers: Supplier[] = [];
+      suppliersSnap.forEach(doc => suppliers.push(doc.data() as Supplier));
+
+      const quotes: Quote[] = [];
+      quotesSnap.forEach(doc => quotes.push(doc.data() as Quote));
+
+      const stockLogs: StockLog[] = [];
+      stockLogsSnap.forEach(doc => stockLogs.push(doc.data() as StockLog));
+
+      // Sort logs desc
+      stockLogs.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+
+      dbCache = { products, clients, suppliers, quotes, stockLogs };
+      console.log(`Firestore data loaded successfully: ${products.length} products, ${quotes.length} quotes.`);
     }
+    isFirestoreConnected = true;
+
+    // Save a local cache copy as backup
+    fs.writeFileSync(DATA_FILE, JSON.stringify(dbCache, null, 2));
   } catch (error) {
-    console.error("Error reading database file, using memory copy", error);
-    return INITIAL_DATABASE;
+    console.error("Failed to initialize or read from Firestore. Falling back to local file...", error);
+    if (fs.existsSync(DATA_FILE)) {
+      try {
+        dbCache = JSON.parse(fs.readFileSync(DATA_FILE, "utf-8"));
+      } catch (err) {
+        dbCache = INITIAL_DATABASE;
+      }
+    } else {
+      dbCache = INITIAL_DATABASE;
+    }
   }
 }
 
+function getDB(): ERPDatabase {
+  return dbCache;
+}
+
 function saveDB(db: ERPDatabase) {
+  dbCache = db;
   try {
     fs.writeFileSync(DATA_FILE, JSON.stringify(db, null, 2));
   } catch (error) {
-    console.error("Error writing database file", error);
+    console.error("Error writing local backup data file", error);
   }
+}
+
+// Background Firestore sync helpers
+function syncDocToFirestore(collection: string, docId: string, data: any) {
+  import("@google-cloud/firestore")
+    .then(({ Firestore }) => {
+      const firestore = new Firestore({
+        projectId: "gen-lang-client-0835699691",
+        databaseId: "ai-studio-hagsfloraerp-5de83cc5-2047-481e-abeb-8b898fc68010"
+      });
+      return firestore.collection(collection).doc(docId).set(data);
+    })
+    .catch(err => {
+      console.error(`Async Firestore sync failure on collection ${collection}, doc ${docId}:`, err);
+    });
+}
+
+function syncDocDeleteFromFirestore(collection: string, docId: string) {
+  import("@google-cloud/firestore")
+    .then(({ Firestore }) => {
+      const firestore = new Firestore({
+        projectId: "gen-lang-client-0835699691",
+        databaseId: "ai-studio-hagsfloraerp-5de83cc5-2047-481e-abeb-8b898fc68010"
+      });
+      return firestore.collection(collection).doc(docId).delete();
+    })
+    .catch(err => {
+      console.error(`Async Firestore delete failure on collection ${collection}, doc ${docId}:`, err);
+    });
 }
 
 // Lazy Gemini API initialization to prevent startup crash if GEMINI_API_KEY is not defined yet
@@ -431,6 +531,8 @@ app.post("/api/products", (req: Request, res: Response) => {
   db.stockLogs.unshift(log);
   
   saveDB(db);
+  syncDocToFirestore("products", newProduct.id, newProduct);
+  syncDocToFirestore("stockLogs", log.id, log);
   res.status(201).json(newProduct);
 });
 
@@ -451,9 +553,10 @@ app.put("/api/products/:id", (req: Request, res: Response) => {
   };
 
   // If quantity was explicitly adjusted via product update
+  let log: StockLog | null = null;
   if (req.body.quantity !== undefined && req.body.quantity !== original.quantity) {
     const diff = req.body.quantity - original.quantity;
-    const log: StockLog = {
+    log = {
       id: `log-${Date.now()}`,
       productId: original.id,
       productName: original.name,
@@ -467,6 +570,10 @@ app.put("/api/products/:id", (req: Request, res: Response) => {
 
   db.products[index] = updated;
   saveDB(db);
+  syncDocToFirestore("products", updated.id, updated);
+  if (log) {
+    syncDocToFirestore("stockLogs", log.id, log);
+  }
   res.json(updated);
 });
 
@@ -479,6 +586,7 @@ app.delete("/api/products/:id", (req: Request, res: Response) => {
     return;
   }
   saveDB(db);
+  syncDocDeleteFromFirestore("products", req.params.id);
   res.json({ success: true, message: "Product deleted" });
 });
 
@@ -511,6 +619,8 @@ app.post("/api/products/stock-adjust", (req: Request, res: Response) => {
   
   db.stockLogs.unshift(log);
   saveDB(db);
+  syncDocToFirestore("products", product.id, product);
+  syncDocToFirestore("stockLogs", log.id, log);
   res.json({ product, log });
 });
 
@@ -528,6 +638,7 @@ app.post("/api/clients", (req: Request, res: Response) => {
   };
   db.clients.push(newClient);
   saveDB(db);
+  syncDocToFirestore("clients", newClient.id, newClient);
   res.status(201).json(newClient);
 });
 
@@ -545,6 +656,7 @@ app.post("/api/suppliers", (req: Request, res: Response) => {
   };
   db.suppliers.push(newSupplier);
   saveDB(db);
+  syncDocToFirestore("suppliers", newSupplier.id, newSupplier);
   res.status(201).json(newSupplier);
 });
 
@@ -580,6 +692,21 @@ app.post("/api/quotes", (req: Request, res: Response) => {
 
   // If quote is already accepted upon creation, reduce the inventory stock
   if (newQuote.status === "Accepted") {
+    // Verify sufficient stock exists for all items
+    for (const item of newQuote.items) {
+      const product = db.products.find(p => p.id === item.productId || p.sku === item.sku);
+      if (!product) {
+        res.status(400).json({ error: `Product "${item.productName}" was not found in the catalog.` });
+        return;
+      }
+      if (item.quantity > product.quantity) {
+        res.status(400).json({ 
+          error: `Insufficient stock for "${product.name}". Requested: ${item.quantity} ${product.unit}, In stock: ${product.quantity} ${product.unit}.` 
+        });
+        return;
+      }
+    }
+
     newQuote.items.forEach(item => {
       const product = db.products.find(p => p.id === item.productId || p.sku === item.sku);
       if (product) {
@@ -602,6 +729,20 @@ app.post("/api/quotes", (req: Request, res: Response) => {
 
   db.quotes.unshift(newQuote);
   saveDB(db);
+  syncDocToFirestore("quotes", newQuote.id, newQuote);
+  
+  // Sync products and logs updated inside
+  if (newQuote.status === "Accepted") {
+    newQuote.items.forEach(item => {
+      const product = db.products.find(p => p.id === item.productId || p.sku === item.sku);
+      if (product) {
+        syncDocToFirestore("products", product.id, product);
+        const logId = `log-${Date.now()}-${item.productId}`;
+        const log = db.stockLogs.find(l => l.id === logId);
+        if (log) syncDocToFirestore("stockLogs", log.id, log);
+      }
+    });
+  }
   res.status(201).json(newQuote);
 });
 
@@ -623,6 +764,21 @@ app.put("/api/quotes/:id", (req: Request, res: Response) => {
 
   // Handle stock reservation transitions (e.g. Draft/Sent -> Accepted)
   if (updated.status === "Accepted" && original.status !== "Accepted") {
+    // Verify sufficient stock exists for all items
+    for (const item of updated.items) {
+      const product = db.products.find(p => p.id === item.productId || p.sku === item.sku);
+      if (!product) {
+        res.status(400).json({ error: `Product "${item.productName}" was not found in the catalog.` });
+        return;
+      }
+      if (item.quantity > product.quantity) {
+        res.status(400).json({ 
+          error: `Insufficient stock for "${product.name}". Requested: ${item.quantity} ${product.unit}, In stock: ${product.quantity} ${product.unit}.` 
+        });
+        return;
+      }
+    }
+
     // Subtract from inventory
     updated.items.forEach(item => {
       const product = db.products.find(p => p.id === item.productId || p.sku === item.sku);
@@ -663,17 +819,31 @@ app.put("/api/quotes/:id", (req: Request, res: Response) => {
 
   db.quotes[index] = updated;
   saveDB(db);
-  res.json(updated);
-});
-
-// Reset Database to INITIAL_DATABASE baseline
-app.post("/api/reset", (req: Request, res: Response) => {
-  try {
-    fs.writeFileSync(DATA_FILE, JSON.stringify(INITIAL_DATABASE, null, 2));
-    res.json({ success: true, message: "Database has been successfully reset to standard demo seeds." });
-  } catch (error: any) {
-    res.status(500).json({ error: "Failed to reset database", details: error.message });
+  syncDocToFirestore("quotes", updated.id, updated);
+  
+  // Sync products and logs updated inside
+  if (updated.status === "Accepted" && original.status !== "Accepted") {
+    updated.items.forEach(item => {
+      const product = db.products.find(p => p.id === item.productId || p.sku === item.sku);
+      if (product) {
+        syncDocToFirestore("products", product.id, product);
+        const logId = `log-${Date.now()}-${item.productId}`;
+        const log = db.stockLogs.find(l => l.id === logId);
+        if (log) syncDocToFirestore("stockLogs", log.id, log);
+      }
+    });
+  } else if (original.status === "Accepted" && updated.status !== "Accepted") {
+    updated.items.forEach(item => {
+      const product = db.products.find(p => p.id === item.productId || p.sku === item.sku);
+      if (product) {
+        syncDocToFirestore("products", product.id, product);
+        const logId = `log-${Date.now()}-${item.productId}`;
+        const log = db.stockLogs.find(l => l.id === logId);
+        if (log) syncDocToFirestore("stockLogs", log.id, log);
+      }
+    });
   }
+  res.json(updated);
 });
 
 // 7. Gemini AI ERP Assist Endpoint
@@ -791,6 +961,9 @@ Create an elegant, appealing, and professional commercial description (80-120 wo
 // Setup Vite dev server middleware in dev mode
 // ----------------------------------------------------
 async function startServer() {
+  // Initialize Firestore database connections and load data
+  await initFirestore();
+
   if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({
       server: { middlewareMode: true },

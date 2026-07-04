@@ -9,8 +9,7 @@ import {
   Sparkles,
   ChevronRight,
   Building2,
-  Calendar,
-  RotateCcw
+  Calendar
 } from "lucide-react";
 import Logo from "./Logo";
 
@@ -18,10 +17,10 @@ interface SidebarProps {
   currentTab: string;
   setCurrentTab: (tab: string) => void;
   lowStockCount: number;
-  onResetData?: () => Promise<void>;
+  onShowUserInfo: () => void;
 }
 
-export default function Sidebar({ currentTab, setCurrentTab, lowStockCount, onResetData }: SidebarProps) {
+export default function Sidebar({ currentTab, setCurrentTab, lowStockCount, onShowUserInfo }: SidebarProps) {
   const menuItems = [
     { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
     { id: "inventory", label: "Inventory", icon: Package, badge: lowStockCount > 0 ? lowStockCount : undefined },
@@ -73,24 +72,6 @@ export default function Sidebar({ currentTab, setCurrentTab, lowStockCount, onRe
         })}
       </nav>
 
-      {/* Reset demo db container */}
-      {onResetData && (
-        <div className="px-4 pb-2">
-          <button
-            onClick={async () => {
-              if (confirm("Are you sure you want to reset all Hags Flora ERP ledger data? This will restore all inventories, quotations, logs, clients, and suppliers to the clean default seed database.")) {
-                await onResetData();
-              }
-            }}
-            className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-red-500/10 border border-red-500/20 text-red-300 hover:bg-red-500/25 hover:text-white rounded-xl text-xs font-semibold cursor-pointer transition-all"
-            title="Reset ERP Database to original seeds"
-          >
-            <RotateCcw className="h-3.5 w-3.5 shrink-0" />
-            <span>Reset Demo Database</span>
-          </button>
-        </div>
-      )}
-
       {/* AI Assistant Quick Indicator / Settings */}
       <div className="px-4 py-3">
         <div className="p-3.5 bg-natural-hover/50 border border-natural-muted/20 rounded-xl flex items-center gap-3">
@@ -102,8 +83,12 @@ export default function Sidebar({ currentTab, setCurrentTab, lowStockCount, onRe
         </div>
       </div>
 
-      {/* User Session Info */}
-      <div className="p-6 border-t border-natural-hover mt-auto">
+      {/* User Session Info (Clickable for User profile details) */}
+      <div 
+        onClick={onShowUserInfo}
+        className="p-6 border-t border-natural-hover mt-auto hover:bg-natural-hover/50 cursor-pointer transition-colors"
+        title="View User Details & Security Profile"
+      >
         <div className="flex items-center gap-3">
           <div className="w-8 h-8 rounded-full bg-natural-accent flex items-center justify-center text-xs text-white font-bold shrink-0">
             MA

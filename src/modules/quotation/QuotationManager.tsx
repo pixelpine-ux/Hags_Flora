@@ -39,6 +39,7 @@ export default function QuotationManager({
 
   // Modals and form state
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isDirectSale, setIsDirectSale] = useState(false);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [activeQuote, setActiveQuote] = useState<Quote | null>(null);
 
@@ -94,6 +95,23 @@ export default function QuotationManager({
     setAiInputText("");
     setAiError("");
     setAiSuccessMessage("");
+    setIsDirectSale(false);
+    setIsCreateOpen(true);
+  };
+
+  const handleOpenDirectSale = () => {
+    const firstClient = clients[0];
+    setClientId(firstClient?.id || "custom");
+    setClientNameInput(firstClient?.companyName || "");
+    setValidDays(30);
+    setQuoteItems([]);
+    setDiscount(0);
+    setNotes("Direct Customer Sale & Stock Dispatch Invoice. Completed successfully.");
+    setStatus("Accepted"); // Force Accepted status for direct sale
+    setAiInputText("");
+    setAiError("");
+    setAiSuccessMessage("");
+    setIsDirectSale(true);
     setIsCreateOpen(true);
   };
 
@@ -160,6 +178,21 @@ export default function QuotationManager({
     const matchedClient = clients.find(c => c.id === clientId || c.companyName.toLowerCase() === clientNameInput.trim().toLowerCase());
     const finalClientId = matchedClient ? matchedClient.id : "custom";
     const finalClientName = matchedClient ? matchedClient.companyName : clientNameInput.trim();
+
+    // Check stock availability if status is Accepted (Deduct stock immediately)
+    if (status === "Accepted") {
+      for (const item of quoteItems) {
+        const product = products.find(p => p.id === item.productId);
+        if (!product) {
+          alert(`Product "${item.productName}" was not found in the catalog directory.`);
+          return;
+        }
+        if (item.quantity > product.quantity) {
+          alert(`Sales Transaction Blocked:\n\nInsufficient stock for "${item.productName}".\nRequested quantity: ${item.quantity} ${product.unit}\nAvailable in stock: ${product.quantity} ${product.unit}\n\nPlease adjust the transaction quantity or restock the product.`);
+          return;
+        }
+      }
+    }
 
     // Format final items
     const finalItems: QuoteItem[] = quoteItems.map(item => ({
@@ -265,6 +298,22 @@ export default function QuotationManager({
 
   // Update Status of an existing Quote
   const handleUpdateStatus = async (quoteId: string, newStatus: QuoteStatus) => {
+    if (newStatus === "Accepted") {
+      const quote = quotes.find(q => q.id === quoteId);
+      if (quote) {
+        for (const item of quote.items) {
+          const product = products.find(p => p.id === item.productId || p.sku === item.sku);
+          if (!product) {
+            alert(`Product "${item.productName}" was not found in the catalog.`);
+            return;
+          }
+          if (item.quantity > product.quantity) {
+            alert(`Transition Blocked:\n\nInsufficient stock for "${item.productName}".\nRequested quantity: ${item.quantity} ${product.unit}\nAvailable in stock: ${product.quantity} ${product.unit}\n\nPlease restock or edit the quotation before accepting.`);
+            return;
+          }
+        }
+      }
+    }
     await onUpdateQuote(quoteId, { status: newStatus });
   };
 
@@ -280,17 +329,27 @@ export default function QuotationManager({
       {/* Header Panel */}
       <div id="quotation-header" className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-serif text-natural-dark tracking-tight">Quotation Management Portal</h2>
-          <p className="text-xs text-natural-muted">Create, manage status, print corporate PDF receipts, or use AI to parse request emails.</p>
+          <h2 className="text-2xl font-serif text-natural-dark tracking-tight">Quotation & Sales Portal</h2>
+          <p className="text-xs text-natural-muted">Draft corporate quotations, log direct customer sales, print invoices, and use Gemini AI automation.</p>
         </div>
         
-        <button
-          id="new-quote-launcher-btn"
-          onClick={handleOpenCreate}
-          className="px-5 py-2.5 bg-natural-accent hover:opacity-90 text-white rounded-full text-xs font-semibold flex items-center gap-2 shadow-sm cursor-pointer self-start md:self-auto transition-all"
-        >
-          <Plus className="h-4 w-4" /> Create Sales Quotation
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            id="new-quote-launcher-btn"
+            onClick={handleOpenCreate}
+            className="px-5 py-2.5 bg-natural-accent hover:opacity-90 text-white rounded-full text-xs font-semibold flex items-center gap-2 shadow-sm cursor-pointer transition-all"
+          >
+            <Plus className="h-4 w-4" /> Create Sales Quotation
+          </button>
+          
+          <button
+            id="direct-sale-launcher-btn"
+            onClick={handleOpenDirectSale}
+            className="px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-full text-xs font-semibold flex items-center gap-2 shadow-sm cursor-pointer transition-all"
+          >
+            <Plus className="h-4 w-4" /> Log Direct Sale / Invoice
+          </button>
+        </div>
       </div>
 
       {/* Main Filter and Search Bar */}
@@ -415,8 +474,14 @@ export default function QuotationManager({
             {/* Header */}
             <div className="p-6 bg-natural-primary text-white flex items-center justify-between shrink-0">
               <div className="space-y-1">
-                <h3 className="font-serif text-lg text-natural-sand">Draft Corporate Sales Quotation</h3>
-                <p className="text-[10px] text-natural-muted uppercase tracking-wider">Specify client details, supply list, and credit parameters.</p>
+                <h3 className="font-serif text-lg text-natural-sand">
+                  {isDirectSale ? "Log Direct Customer Sale & Invoice" : "Draft Corporate Sales Quotation"}
+                </h3>
+                <p className="text-[10px] text-natural-muted uppercase tracking-wider">
+                  {isDirectSale 
+                    ? "Log direct sale to deduct from inventory immediately and generate invoice receipt." 
+                    : "Specify client details, supply list, and credit parameters."}
+                </p>
               </div>
               <button onClick={() => setIsCreateOpen(false)} className="text-natural-sand hover:text-white cursor-pointer p-1.5 rounded-xl hover:bg-natural-hover">
                 <X className="h-5 w-5" />
@@ -519,15 +584,22 @@ export default function QuotationManager({
 
                   <div>
                     <label className="block text-[10px] font-bold text-natural-muted uppercase tracking-wider mb-1">Initial Status</label>
-                    <select
-                      value={status}
-                      onChange={(e) => setStatus(e.target.value as QuoteStatus)}
-                      className="w-full px-2.5 py-2 text-xs border border-natural-border rounded-xl bg-white focus:outline-none text-natural-dark cursor-pointer"
-                    >
-                      <option value="Draft">Draft</option>
-                      <option value="Sent">Sent</option>
-                      <option value="Accepted">Accepted (reserve stock)</option>
-                    </select>
+                    {isDirectSale ? (
+                      <div className="px-2.5 py-2 text-xs border border-emerald-200 bg-emerald-50 text-emerald-800 font-bold rounded-xl flex items-center gap-1">
+                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                        Accepted (Immediate Sale)
+                      </div>
+                    ) : (
+                      <select
+                        value={status}
+                        onChange={(e) => setStatus(e.target.value as QuoteStatus)}
+                        className="w-full px-2.5 py-2 text-xs border border-natural-border rounded-xl bg-white focus:outline-none text-natural-dark cursor-pointer"
+                      >
+                        <option value="Draft">Draft</option>
+                        <option value="Sent">Sent</option>
+                        <option value="Accepted">Accepted (reserve stock)</option>
+                      </select>
+                    )}
                   </div>
                 </div>
 
@@ -565,49 +637,65 @@ export default function QuotationManager({
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-natural-border-light text-xs">
-                        {quoteItems.map((item) => (
-                          <tr key={item.productId} className="hover:bg-natural-light/20">
-                            <td className="p-3 pl-4">
-                              <span className="text-[10px] font-mono font-bold text-natural-muted bg-natural-light border border-natural-border px-1.5 py-0.5 rounded-lg">
-                                {item.sku}
-                              </span>
-                              <div className="font-bold text-natural-dark mt-1.5">{item.productName}</div>
-                            </td>
-                            <td className="p-3">
-                              <input
-                                type="number"
-                                min="1"
-                                required
-                                value={item.quantity}
-                                onChange={(e) => handleUpdateItemQty(item.productId, parseInt(e.target.value) || 0)}
-                                className="w-full px-2.5 py-1 text-center bg-white border border-natural-border rounded-xl font-mono text-natural-dark"
-                              />
-                            </td>
-                            <td className="p-3">
-                              <input
-                                type="number"
-                                min="0"
-                                step="0.1"
-                                required
-                                value={item.unitPrice}
-                                onChange={(e) => handleUpdateItemPrice(item.productId, parseFloat(e.target.value) || 0)}
-                                className="w-full px-2.5 py-1 text-right bg-white border border-natural-border rounded-xl font-mono text-natural-dark"
-                              />
-                            </td>
-                            <td className="p-3 text-right font-mono font-bold text-natural-dark">
-                              {formatCurrency(item.quantity * item.unitPrice)}
-                            </td>
-                            <td className="p-3 text-center">
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveItem(item.productId)}
-                                className="text-natural-muted hover:text-red-500 p-1.5 rounded-lg hover:bg-red-50 transition cursor-pointer"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
+                        {quoteItems.map((item) => {
+                          const product = products.find(p => p.id === item.productId || p.sku === item.sku);
+                          const isOverStock = product && item.quantity > product.quantity;
+                          return (
+                            <tr key={item.productId} className={`hover:bg-natural-light/20 transition-all ${isOverStock ? 'bg-red-50/50' : ''}`}>
+                              <td className="p-3 pl-4">
+                                <span className="text-[10px] font-mono font-bold text-natural-muted bg-natural-light border border-natural-border px-1.5 py-0.5 rounded-lg">
+                                  {item.sku}
+                                </span>
+                                <div className="font-bold text-natural-dark mt-1.5">{item.productName}</div>
+                                {product && (
+                                  <div className="text-[10px] text-natural-muted mt-1">
+                                    Current Catalog Stock: <strong className={product.quantity <= product.minStock ? 'text-red-600 font-bold' : 'text-natural-dark'}>{product.quantity} {product.unit}</strong> available
+                                  </div>
+                                )}
+                              </td>
+                              <td className="p-3">
+                                <input
+                                  type="number"
+                                  min="1"
+                                  required
+                                  value={item.quantity}
+                                  onChange={(e) => handleUpdateItemQty(item.productId, parseInt(e.target.value) || 0)}
+                                  className={`w-full px-2.5 py-1 text-center bg-white border rounded-xl font-mono text-natural-dark focus:outline-none transition-all ${
+                                    isOverStock ? 'border-red-500 ring-1 ring-red-500' : 'border-natural-border focus:border-natural-accent'
+                                  }`}
+                                />
+                                {isOverStock && (
+                                  <span className="text-[9px] text-red-600 font-bold block mt-1 text-center">
+                                    ⚠️ Exceeds Stock ({product.quantity} left)
+                                  </span>
+                                )}
+                              </td>
+                              <td className="p-3">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="0.1"
+                                  required
+                                  value={item.unitPrice}
+                                  onChange={(e) => handleUpdateItemPrice(item.productId, parseFloat(e.target.value) || 0)}
+                                  className="w-full px-2.5 py-1 text-right bg-white border border-natural-border rounded-xl font-mono text-natural-dark focus:outline-none focus:border-natural-accent"
+                                />
+                              </td>
+                              <td className="p-3 text-right font-mono font-bold text-natural-dark">
+                                {formatCurrency(item.quantity * item.unitPrice)}
+                              </td>
+                              <td className="p-3 text-center">
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveItem(item.productId)}
+                                  className="text-natural-muted hover:text-red-500 p-1.5 rounded-lg hover:bg-red-50 transition cursor-pointer"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
 
                         {quoteItems.length === 0 && (
                           <tr>
@@ -677,7 +765,7 @@ export default function QuotationManager({
                     type="submit"
                     className="px-5 py-2.5 bg-natural-accent hover:opacity-90 text-white rounded-full text-xs font-bold transition shadow-sm cursor-pointer"
                   >
-                    Finalize & Create Quotation
+                    {isDirectSale ? "✓ Complete Direct Sale & Dispatch" : "Finalize & Create Quotation"}
                   </button>
                 </div>
 

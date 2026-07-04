@@ -339,8 +339,19 @@ export default function CalendarReportsView({ quotes, logs, products }: Calendar
 
         {/* Selected Day Details Panel (5 cols) */}
         <div className="lg:col-span-5 space-y-6">
-          <div className="bg-white rounded-[32px] border border-natural-border shadow-sm p-6 flex flex-col h-full min-h-[480px]">
+          <div id="print-area" className="bg-white rounded-[32px] border border-natural-border shadow-sm p-6 flex flex-col h-full min-h-[480px]">
             
+            {/* Print Only Header */}
+            <div className="hidden print:block border-b border-natural-border pb-6 mb-4">
+              <h1 className="text-xl font-serif text-natural-primary">Hags Flora PLC</h1>
+              <p className="text-[9px] uppercase tracking-wider text-natural-muted font-bold">ERP Daily Activity Report & Audit Log</p>
+              <div className="text-[10px] text-natural-muted mt-2 space-y-0.5">
+                <p>Auditor: <strong>Mastewal Abebe</strong> (Senior Sales Architect)</p>
+                <p>Generated: {new Date().toLocaleString("en-US", { dateStyle: 'medium', timeStyle: 'short' })}</p>
+                <p>TIN: 1000760922570</p>
+              </div>
+            </div>
+
             {/* Header detail */}
             <div className="border-b border-natural-border-light pb-4 flex items-center justify-between">
               <div>
@@ -353,7 +364,7 @@ export default function CalendarReportsView({ quotes, logs, products }: Calendar
               {selectedDate && selectedDayData.hasActivity && (
                 <button
                   onClick={() => window.print()}
-                  className="p-2 hover:bg-natural-light text-natural-muted hover:text-natural-accent rounded-xl transition cursor-pointer"
+                  className="p-2 hover:bg-natural-light text-natural-muted hover:text-natural-accent rounded-xl transition cursor-pointer print:hidden"
                   title="Print Daily Summary"
                 >
                   <Printer className="h-4 w-4" />

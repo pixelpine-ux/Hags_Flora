@@ -1,0 +1,111 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Hotel amenities and hospitality supplies stock item.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "sku": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "description": { "type": "string" },
+        "price": { "type": "number" },
+        "cost": { "type": "number" },
+        "quantity": { "type": "number" },
+        "minStock": { "type": "number" },
+        "unit": { "type": "string" },
+        "supplierId": { "type": "string" },
+        "location": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "sku", "name", "category", "price", "cost", "quantity"]
+    },
+    "Client": {
+      "title": "Client",
+      "description": "Corporate client hotel registered in the ERP system.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "companyName": { "type": "string" },
+        "contactPerson": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "address": { "type": "string" }
+      },
+      "required": ["id", "companyName", "contactPerson", "email", "phone"]
+    },
+    "Supplier": {
+      "title": "Supplier",
+      "description": "Factory supplier or producer partner of raw materials/amenities.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "contactPerson": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" }
+      },
+      "required": ["id", "name", "contactPerson", "email", "phone"]
+    },
+    "Quote": {
+      "title": "Quote",
+      "description": "Corporate commercial pricing quotation sent to a client hotel.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "quoteNumber": { "type": "string" },
+        "clientId": { "type": "string" },
+        "clientName": { "type": "string" },
+        "status": { "type": "string", "enum": ["Draft", "Sent", "Accepted", "Declined"] },
+        "date": { "type": "string" },
+        "validUntil": { "type": "string" },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "taxRate": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "total": { "type": "number" },
+        "notes": { "type": "string" },
+        "createdBy": { "type": "string" }
+      },
+      "required": ["id", "quoteNumber", "clientId", "clientName", "status", "date", "validUntil", "total"]
+    },
+    "StockLog": {
+      "title": "StockLog",
+      "description": "Auditable historical log entry of stock count movement.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "productId": { "type": "string" },
+        "productName": { "type": "string" },
+        "change": { "type": "number" },
+        "type": { "type": "string", "enum": ["IN", "OUT", "ADJUST"] },
+        "reason": { "type": "string" },
+        "timestamp": { "type": "string" }
+      },
+      "required": ["id", "productId", "productName", "change", "type", "reason", "timestamp"]
+    }
+  },
+  "firestore": {
+    "products/{productId}": {
+      "schema": "#/entities/Product",
+      "description": "Store items collection."
+    },
+    "clients/{clientId}": {
+      "schema": "#/entities/Client",
+      "description": "Corporate customer hotels."
+    },
+    "suppliers/{supplierId}": {
+      "schema": "#/entities/Supplier",
+      "description": "Manufacturing factories."
+    },
+    "quotes/{quoteId}": {
+      "schema": "#/entities/Quote",
+      "description": "Commercial supply estimations."
+    },
+    "stockLogs/{logId}": {
+      "schema": "#/entities/StockLog",
+      "description": "Audit trail log records."
+    }
+  }
+}

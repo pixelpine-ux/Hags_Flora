@@ -41,6 +41,10 @@ export default function InventoryManager({
   const [isAdjustOpen, setIsAdjustOpen] = useState(false);
   const [activeProduct, setActiveProduct] = useState<Product | null>(null);
 
+  // Delete confirmation state
+  const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
+  const [productToDelete, setProductToDelete] = useState<Product | null>(null);
+
   // Form Fields State
   const [sku, setSku] = useState("");
   const [name, setName] = useState("");
@@ -207,6 +211,107 @@ export default function InventoryManager({
     }
   };
 
+  const renderProductCard = (prod: Product) => {
+    const isLowStock = prod.quantity <= prod.minStock;
+    return (
+      <div 
+        key={prod.id} 
+        id={`product-card-${prod.id}`}
+        className={`bg-white rounded-[32px] border transition-all hover:shadow-md relative overflow-hidden flex flex-col justify-between ${
+          isLowStock ? 'border-red-200 shadow-sm shadow-red-500/5' : 'border-natural-border shadow-sm'
+        }`}
+      >
+        {/* Product Card Top Accent */}
+        {isLowStock && (
+          <div className="absolute top-0 left-0 right-0 h-1.5 bg-red-500" />
+        )}
+
+        <div className="p-6 flex-1 space-y-4">
+          {/* SKU and Category Tags */}
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-mono font-bold px-2.5 py-0.5 bg-natural-light border border-natural-border text-natural-dark rounded-lg">
+              {prod.sku}
+            </span>
+            <span className="text-[10px] font-bold text-natural-accent bg-natural-light/80 px-3 py-1 rounded-full border border-natural-border-light">
+              {prod.category}
+            </span>
+          </div>
+
+          {/* Name & Description */}
+          <div className="space-y-1.5">
+            <h3 className="font-serif text-base text-natural-dark font-medium line-clamp-1">{prod.name}</h3>
+            <p className="text-xs text-natural-muted line-clamp-2 min-h-[32px] leading-relaxed">{prod.description || "No description provided."}</p>
+          </div>
+
+          {/* KPI Metrics inside Card */}
+          <div className="grid grid-cols-2 gap-4 bg-natural-light/60 p-4 rounded-2xl border border-natural-border-light">
+            <div>
+              <span className="text-[9px] text-natural-muted block uppercase font-bold tracking-wider">Stock Volume</span>
+              <div className="flex items-baseline gap-1 mt-0.5">
+                <span className={`text-lg font-extrabold ${isLowStock ? 'text-red-500' : 'text-natural-dark'}`}>
+                  {prod.quantity}
+                </span>
+                <span className="text-[10px] text-natural-muted font-mono">{prod.unit}</span>
+              </div>
+            </div>
+            <div>
+              <span className="text-[9px] text-natural-muted block uppercase font-bold tracking-wider">Unit Price</span>
+              <div className="flex items-baseline gap-1 mt-0.5">
+                <span className="text-lg font-extrabold text-natural-dark font-mono">
+                  {prod.price}
+                </span>
+                <span className="text-[10px] text-natural-muted font-mono">ETB</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Details Footer tags */}
+          <div className="flex flex-wrap gap-2 text-[10px]">
+            <span className="bg-natural-light px-2.5 py-1 rounded-xl border border-natural-border-light text-natural-muted">
+              Loc: <strong className="text-natural-dark">{prod.location}</strong>
+            </span>
+            <span className="bg-natural-light px-2.5 py-1 rounded-xl border border-natural-border-light text-natural-muted truncate max-w-[150px]">
+              Vendor: <strong className="text-natural-dark">{getSupplierName(prod.supplierId)}</strong>
+            </span>
+          </div>
+        </div>
+
+        {/* Action Buttons */}
+        <div className="p-4 bg-natural-light/50 border-t border-natural-border-light flex items-center justify-between gap-2 rounded-b-[32px]">
+          <button
+            id={`adjust-stock-launcher-${prod.id}`}
+            onClick={() => handleOpenAdjust(prod)}
+            className="px-4 py-2 bg-natural-primary hover:bg-natural-hover text-white font-semibold text-xs rounded-full transition flex items-center gap-1.5 cursor-pointer shadow-sm"
+          >
+            <ArrowUpDown className="h-3.5 w-3.5" /> Adjust Stock
+          </button>
+          
+          <div className="flex items-center gap-1">
+            <button
+              id={`edit-item-launcher-${prod.id}`}
+              onClick={() => handleOpenEdit(prod)}
+              className="p-2 hover:bg-natural-light text-natural-muted hover:text-natural-dark rounded-xl transition cursor-pointer"
+              title="Edit Item Details"
+            >
+              <Edit className="h-4 w-4" />
+            </button>
+            <button
+              id={`delete-item-btn-${prod.id}`}
+              onClick={() => {
+                setProductToDelete(prod);
+                setIsDeleteConfirmOpen(true);
+              }}
+              className="p-2 hover:bg-red-50 text-natural-muted hover:text-red-600 rounded-xl transition cursor-pointer"
+              title="Delete Item"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div id="inventory-manager" className="space-y-8 animate-in fade-in duration-200">
       
@@ -280,126 +385,49 @@ export default function InventoryManager({
         </div>
       </div>
 
-      {/* Main Catalog Grid */}
-      <div id="catalog-card-grid" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-        {filteredProducts.map((prod) => {
-          const isLowStock = prod.quantity <= prod.minStock;
-          return (
-            <div 
-              key={prod.id} 
-              id={`product-card-${prod.id}`}
-              className={`bg-white rounded-[32px] border transition-all hover:shadow-md relative overflow-hidden flex flex-col justify-between ${
-                isLowStock ? 'border-red-200 shadow-sm shadow-red-500/5' : 'border-natural-border shadow-sm'
-              }`}
-            >
-              {/* Product Card Top Accent */}
-              {isLowStock && (
-                <div className="absolute top-0 left-0 right-0 h-1.5 bg-red-500" />
-              )}
-
-              <div className="p-6 flex-1 space-y-4">
-                {/* SKU and Category Tags */}
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-mono font-bold px-2.5 py-0.5 bg-natural-light border border-natural-border text-natural-dark rounded-lg">
-                    {prod.sku}
-                  </span>
-                  <span className="text-[10px] font-bold text-natural-accent bg-natural-light/80 px-3 py-1 rounded-full border border-natural-border-light">
-                    {prod.category}
-                  </span>
-                </div>
-
-                {/* Name & Description */}
-                <div className="space-y-1.5">
-                  <h3 className="font-serif text-base text-natural-dark font-medium line-clamp-1">{prod.name}</h3>
-                  <p className="text-xs text-natural-muted line-clamp-2 min-h-[32px] leading-relaxed">{prod.description || "No description provided."}</p>
-                </div>
-
-                {/* KPI Metrics inside Card */}
-                <div className="grid grid-cols-2 gap-4 bg-natural-light/60 p-4 rounded-2xl border border-natural-border-light">
-                  <div>
-                    <span className="text-[9px] text-natural-muted block uppercase font-bold tracking-wider">Stock Volume</span>
-                    <div className="flex items-baseline gap-1 mt-0.5">
-                      <span className={`text-lg font-extrabold ${isLowStock ? 'text-red-500' : 'text-natural-dark'}`}>
-                        {prod.quantity}
-                      </span>
-                      <span className="text-[10px] text-natural-muted font-mono">{prod.unit}</span>
-                    </div>
-                  </div>
-                  <div>
-                    <span className="text-[9px] text-natural-muted block uppercase font-bold tracking-wider">Unit Price</span>
-                    <div className="flex items-baseline gap-1 mt-0.5">
-                      <span className="text-lg font-extrabold text-natural-dark font-mono">
-                        {prod.price}
-                      </span>
-                      <span className="text-[10px] text-natural-muted font-mono">ETB</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Details Footer tags */}
-                <div className="flex flex-wrap gap-2 text-[10px]">
-                  <span className="bg-natural-light px-2.5 py-1 rounded-xl border border-natural-border-light text-natural-muted">
-                    Loc: <strong className="text-natural-dark">{prod.location}</strong>
-                  </span>
-                  <span className="bg-natural-light px-2.5 py-1 rounded-xl border border-natural-border-light text-natural-muted truncate max-w-[150px]">
-                    Vendor: <strong className="text-natural-dark">{getSupplierName(prod.supplierId)}</strong>
-                  </span>
-                </div>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="p-4 bg-natural-light/50 border-t border-natural-border-light flex items-center justify-between gap-2 rounded-b-[32px]">
-                <button
-                  id={`adjust-stock-launcher-${prod.id}`}
-                  onClick={() => handleOpenAdjust(prod)}
-                  className="px-4 py-2 bg-natural-primary hover:bg-natural-hover text-white font-semibold text-xs rounded-full transition flex items-center gap-1.5 cursor-pointer shadow-sm"
-                >
-                  <ArrowUpDown className="h-3.5 w-3.5" /> Adjust Stock
-                </button>
-                
-                <div className="flex items-center gap-1">
-                  <button
-                    id={`edit-item-launcher-${prod.id}`}
-                    onClick={() => handleOpenEdit(prod)}
-                    className="p-2 hover:bg-natural-light text-natural-muted hover:text-natural-dark rounded-xl transition cursor-pointer"
-                    title="Edit Item Details"
-                  >
-                    <Edit className="h-4 w-4" />
-                  </button>
-                  <button
-                    id={`delete-item-btn-${prod.id}`}
-                    onClick={() => {
-                      if (confirm(`Are you sure you want to delete ${prod.name}?`)) {
-                        onDeleteProduct(prod.id);
-                      }
-                    }}
-                    className="p-2 hover:bg-red-50 text-natural-muted hover:text-red-600 rounded-xl transition cursor-pointer"
-                    title="Delete Item"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          );
-        })}
-
-        {filteredProducts.length === 0 && (
-          <div className="col-span-full py-16 text-center bg-white rounded-[32px] border border-natural-border shadow-sm space-y-4">
-            <div className="h-12 w-12 bg-natural-light text-natural-muted rounded-full flex items-center justify-center mx-auto">
-              <Search className="h-6 w-6" />
-            </div>
-            <h4 className="font-serif text-lg text-natural-dark">No products found</h4>
-            <p className="text-xs text-natural-muted">Try checking your search terms or filters for safety.</p>
-            <button 
-              onClick={() => { setSearchTerm(""); setSelectedCategory("All"); setStockFilter("All"); }}
-              className="px-4 py-2 bg-natural-light border border-natural-border hover:bg-natural-border-light text-natural-accent text-xs font-semibold rounded-full cursor-pointer transition"
-            >
-              Reset Filters
-            </button>
+      {/* Main Catalog - Grouped or Flat */}
+      {filteredProducts.length === 0 ? (
+        <div className="py-16 text-center bg-white rounded-[32px] border border-natural-border shadow-sm space-y-4">
+          <div className="h-12 w-12 bg-natural-light text-natural-muted rounded-full flex items-center justify-center mx-auto">
+            <Search className="h-6 w-6" />
           </div>
-        )}
-      </div>
+          <h4 className="font-serif text-lg text-natural-dark">No products found</h4>
+          <p className="text-xs text-natural-muted">Try checking your search terms or filters for safety.</p>
+          <button 
+            onClick={() => { setSearchTerm(""); setSelectedCategory("All"); setStockFilter("All"); }}
+            className="px-4 py-2 bg-natural-light border border-natural-border hover:bg-natural-border-light text-natural-accent text-xs font-semibold rounded-full cursor-pointer transition"
+          >
+            Reset Filters
+          </button>
+        </div>
+      ) : selectedCategory === "All" ? (
+        <div className="space-y-12" id="catalog-grouped-list">
+          {standardCategories.map(cat => {
+            const catProducts = filteredProducts.filter(p => p.category === cat);
+            if (catProducts.length === 0) return null;
+            return (
+              <div key={cat} className="space-y-5 border-t border-natural-border-light pt-6 first:border-none first:pt-0">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                    <h3 className="font-serif text-lg font-bold text-natural-dark tracking-tight">{cat}</h3>
+                    <span className="px-2.5 py-0.5 bg-natural-light border border-natural-border text-natural-muted rounded-full text-[10px] font-bold">
+                      {catProducts.length} {catProducts.length === 1 ? 'item' : 'items'}
+                    </span>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                  {catProducts.map(prod => renderProductCard(prod))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div id="catalog-card-grid" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          {filteredProducts.map(prod => renderProductCard(prod))}
+        </div>
+      )}
 
       {/* ======================================================== */}
       {/* 1. Modal Dialog: Add / Register New Product */}
@@ -837,6 +865,67 @@ export default function InventoryManager({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {isDeleteConfirmOpen && productToDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-natural-primary/40 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-white rounded-3xl shadow-xl border border-natural-border max-w-md w-full overflow-hidden animate-in zoom-in-95 duration-200">
+            {/* Header */}
+            <div className="p-6 bg-red-50 text-red-900 border-b border-red-100 flex items-center gap-3">
+              <div className="p-2 bg-red-100 text-red-700 rounded-xl">
+                <AlertTriangle className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="font-serif text-lg font-bold">Confirm Deletion</h3>
+                <p className="text-[10px] uppercase tracking-wider text-red-600 font-semibold">Irreversible Action</p>
+              </div>
+            </div>
+
+            {/* Content */}
+            <div className="p-6 space-y-4">
+              <p className="text-xs text-natural-dark leading-relaxed">
+                Are you sure you want to delete <strong className="text-red-700">{productToDelete.name}</strong> from the inventory catalog?
+              </p>
+              <div className="p-3 bg-natural-light/50 border border-natural-border-light rounded-2xl space-y-1.5 text-[11px] font-mono text-natural-dark">
+                <div><span className="text-natural-muted">SKU:</span> {productToDelete.sku}</div>
+                <div><span className="text-natural-muted">Category:</span> {productToDelete.category}</div>
+                <div><span className="text-natural-muted">Current Stock:</span> {productToDelete.quantity} {productToDelete.unit}</div>
+                <div><span className="text-natural-muted">Unit Price:</span> {productToDelete.price} ETB</div>
+              </div>
+              <p className="text-[10px] text-natural-muted leading-relaxed">
+                Deleting this item is permanent. It will instantly clear it from the inventory, save the cache state, and safely remove the document from Google Firestore.
+              </p>
+            </div>
+
+            {/* Footer Buttons */}
+            <div className="p-6 bg-natural-light/30 border-t border-natural-border-light flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsDeleteConfirmOpen(false);
+                  setProductToDelete(null);
+                }}
+                className="px-5 py-2.5 border border-natural-border text-natural-dark rounded-full text-xs font-semibold hover:bg-natural-light transition cursor-pointer"
+              >
+                Cancel, Keep Item
+              </button>
+              <button
+                type="button"
+                id="confirm-delete-action-btn"
+                onClick={async () => {
+                  const id = productToDelete.id;
+                  setIsDeleteConfirmOpen(false);
+                  setProductToDelete(null);
+                  await onDeleteProduct(id);
+                }}
+                className="px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-full text-xs font-semibold transition cursor-pointer shadow-sm shadow-red-200"
+              >
+                Yes, Delete Permanently
+              </button>
+            </div>
           </div>
         </div>
       )}
