@@ -383,7 +383,8 @@ export default function QuotationManager({
 
       {/* Quotation Table/Cards List */}
       <div id="quotation-table-container" className="bg-white rounded-[32px] border border-natural-border shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
+        {/* Desktop View: Table */}
+        <div className="hidden sm:block overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-natural-light/75 border-b border-natural-border text-[10px] font-bold text-natural-muted uppercase tracking-wider">
@@ -461,6 +462,69 @@ export default function QuotationManager({
               )}
             </tbody>
           </table>
+        </div>
+
+        {/* Mobile View: Cards */}
+        <div className="block sm:hidden divide-y divide-natural-border-light">
+          {filteredQuotes.map((q) => (
+            <div key={q.id} className="p-4 space-y-3 hover:bg-natural-light/20 transition-colors">
+              <div className="flex items-center justify-between">
+                <span className="font-mono font-bold text-natural-dark text-xs bg-natural-light border border-natural-border px-2 py-0.5 rounded-lg">
+                  {q.quoteNumber}
+                </span>
+                <span className={`inline-flex px-2 py-0.5 rounded-full text-[9px] font-bold ${
+                  q.status === 'Accepted' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
+                  q.status === 'Sent' ? 'bg-amber-50 text-amber-700 border border-amber-200' :
+                  q.status === 'Declined' ? 'bg-red-50 text-red-600 border border-red-200' :
+                  'bg-slate-50 text-slate-500 border border-slate-200'
+                }`}>
+                  {q.status}
+                </span>
+              </div>
+
+              <div>
+                <h4 className="font-serif font-bold text-sm text-natural-dark">{q.clientName}</h4>
+                <div className="flex items-center gap-4 text-[10px] text-natural-muted mt-1">
+                  <span>Issued: {new Date(q.date).toLocaleDateString()}</span>
+                  <span>Valid: {new Date(q.validUntil).toLocaleDateString()}</span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between pt-2 border-t border-natural-border-light">
+                <div>
+                  <span className="text-[9px] text-natural-muted block uppercase font-bold tracking-wider leading-none">Total Offer</span>
+                  <span className="font-mono font-bold text-natural-dark text-xs mt-0.5 block">{formatCurrency(q.total)}</span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => handleOpenPreview(q)}
+                    className="p-1.5 border border-natural-border hover:bg-natural-light text-natural-dark rounded-xl transition cursor-pointer"
+                    title="View Receipt"
+                  >
+                    <Eye className="h-4 w-4" />
+                  </button>
+
+                  <select
+                    value={q.status}
+                    onChange={(e) => handleUpdateStatus(q.id, e.target.value as QuoteStatus)}
+                    className="px-2 py-1 text-[11px] border border-natural-border rounded-xl bg-white text-natural-dark focus:outline-none cursor-pointer"
+                  >
+                    <option value="Draft">Draft</option>
+                    <option value="Sent">Sent</option>
+                    <option value="Accepted">✓ Accept</option>
+                    <option value="Declined">✗ Decline</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          ))}
+
+          {filteredQuotes.length === 0 && (
+            <div className="text-center p-12 text-natural-muted font-serif italic text-xs">
+              No quotations registered matching filters.
+            </div>
+          )}
         </div>
       </div>
 

@@ -277,7 +277,7 @@ export default function CalendarReportsView({ quotes, logs, products }: Calendar
                 <button
                   key={idx}
                   onClick={() => setSelectedDate(cell.date)}
-                  className={`min-h-[76px] p-2 rounded-2xl border text-left flex flex-col justify-between transition-all cursor-pointer group hover:border-natural-accent hover:shadow-sm ${
+                  className={`min-h-[48px] sm:min-h-[76px] p-1.5 sm:p-2 rounded-xl sm:rounded-2xl border text-left flex flex-col justify-between transition-all cursor-pointer group hover:border-natural-accent hover:shadow-sm ${
                     !cell.isCurrentMonth 
                       ? "bg-natural-light/20 border-transparent text-natural-muted/50" 
                       : isSelected
@@ -288,7 +288,7 @@ export default function CalendarReportsView({ quotes, logs, products }: Calendar
                   }`}
                 >
                   <div className="flex items-center justify-between w-full">
-                    <span className={`text-xs font-mono font-bold px-1.5 py-0.5 rounded-md ${
+                    <span className={`text-[10px] sm:text-xs font-mono font-bold px-1 sm:px-1.5 py-0.5 rounded-md ${
                       isTodayDate ? "bg-natural-accent text-white" : isSelected ? "bg-natural-primary text-white" : "text-natural-dark"
                     }`}>
                       {cell.date.getDate()}
@@ -301,7 +301,7 @@ export default function CalendarReportsView({ quotes, logs, products }: Calendar
                   </div>
 
                   {/* Cell stats overview */}
-                  <div className="w-full space-y-0.5 mt-2">
+                  <div className="hidden sm:block w-full space-y-0.5 mt-2">
                     {acceptedValue > 0 && (
                       <div className="text-[8px] font-mono font-black text-natural-accent truncate leading-none">
                         +{formatCurrency(acceptedValue)}

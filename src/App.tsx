@@ -6,7 +6,8 @@ import {
   RefreshCw, 
   AlertCircle,
   Sparkles,
-  LogOut
+  LogOut,
+  Menu
 } from "lucide-react";
 import Sidebar from "./components/Sidebar";
 import DashboardView from "./components/DashboardView";
@@ -32,6 +33,7 @@ export default function App() {
     return localStorage.getItem("hags_flora_authenticated") === "true";
   });
   const [currentTab, setCurrentTab] = useState("dashboard");
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -355,17 +357,27 @@ export default function App() {
         setCurrentTab={setCurrentTab} 
         lowStockCount={lowStockCount} 
         onShowUserInfo={() => setIsProfileOpen(true)}
+        isOpenOnMobile={isMobileSidebarOpen}
+        onClose={() => setIsMobileSidebarOpen(false)}
       />
 
       {/* Main Panel */}
       <div id="main-content-layout" className="flex-1 flex flex-col h-screen overflow-hidden">
         
         {/* Header Bar */}
-        <header id="main-header" className="h-20 bg-white/60 backdrop-blur-sm border-b border-natural-border flex items-center justify-between px-8 shrink-0">
-          <div className="flex items-center gap-4">
+        <header id="main-header" className="h-20 bg-white/60 backdrop-blur-sm border-b border-natural-border flex items-center justify-between px-4 sm:px-8 shrink-0">
+          <div className="flex items-center gap-3 sm:gap-4">
+            {/* Mobile Sidebar Hamburger Toggle */}
+            <button
+              onClick={() => setIsMobileSidebarOpen(true)}
+              className="lg:hidden p-2 hover:bg-natural-light text-natural-muted hover:text-natural-accent rounded-xl transition cursor-pointer"
+              title="Open Menu"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
             <div className="flex items-center gap-2">
               <Building2 className="h-5 w-5 text-natural-accent shrink-0" />
-              <h1 className="text-lg font-serif text-natural-dark tracking-tight">
+              <h1 className="text-base sm:text-lg font-serif text-natural-dark tracking-tight">
                 Hags Flora ERP
               </h1>
             </div>

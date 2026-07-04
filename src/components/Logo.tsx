@@ -79,13 +79,13 @@ export default function Logo({ className = "", showText = true, size = "md", dar
  
       {showText && (
         <div className="flex flex-col text-left">
-          <span className={`font-sans font-black tracking-tight leading-none text-sm md:text-base uppercase ${
-            darkBg ? "text-natural-sand" : "text-natural-dark"
+          <span className={`font-sans font-bold tracking-[0.08em] leading-none text-xs sm:text-sm uppercase ${
+            darkBg ? "text-white" : "text-neutral-dark"
           }`}>
             Hags Flora Trading
           </span>
-          <span className={`text-[8px] md:text-[9px] uppercase tracking-[0.18em] font-extrabold leading-none mt-1 ${
-            darkBg ? "text-natural-accent" : "text-natural-accent"
+          <span className={`text-[7px] sm:text-[8px] uppercase tracking-[0.24em] font-extrabold leading-none mt-1.5 ${
+            darkBg ? "text-indigo-400" : "text-indigo-600"
           }`}>
             Hotel Amenities & Supplies
           </span>
