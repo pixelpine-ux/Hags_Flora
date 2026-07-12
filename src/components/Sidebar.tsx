@@ -21,6 +21,7 @@ interface SidebarProps {
   onShowUserInfo: () => void;
   isOpenOnMobile?: boolean;
   onClose?: () => void;
+  profile: any;
 }
 
 export default function Sidebar({ 
@@ -29,7 +30,8 @@ export default function Sidebar({
   lowStockCount, 
   onShowUserInfo,
   isOpenOnMobile = false,
-  onClose
+  onClose,
+  profile
 }: SidebarProps) {
   const menuItems = [
     { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -132,12 +134,12 @@ export default function Sidebar({
           title="View User Details & Security Profile"
         >
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-full bg-natural-accent flex items-center justify-center text-xs text-white font-bold shrink-0">
-              MA
+            <div className="w-8 h-8 rounded-full bg-natural-accent flex items-center justify-center text-xs text-white font-bold shrink-0 uppercase">
+              {profile ? profile.fullName.split(" ").map((n: string) => n[0]).join("").toUpperCase().slice(0, 2) : "SP"}
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-white truncate">Mastewal Abebe</p>
-              <p className="text-[10px] text-natural-muted truncate">Senior Sales Architect</p>
+              <p className="text-xs font-semibold text-white truncate">{profile ? profile.fullName : "Set Up Profile"}</p>
+              <p className="text-[10px] text-natural-muted truncate">{profile ? profile.role : "Administrator"}</p>
             </div>
           </div>
         </div>

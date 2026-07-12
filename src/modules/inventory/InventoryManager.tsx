@@ -48,7 +48,7 @@ export default function InventoryManager({
   // Form Fields State
   const [sku, setSku] = useState("");
   const [name, setName] = useState("");
-  const [category, setCategory] = useState("Towels");
+  const [category, setCategory] = useState("Guest Amenities");
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState(0);
   const [cost, setCost] = useState(0);
@@ -67,7 +67,7 @@ export default function InventoryManager({
   const [aiError, setAiError] = useState("");
 
   // Distinct Categories from products + standard
-  const standardCategories = ["Towels", "Bed Linen", "Guest Amenities", "Slippers", "Bathroom Accessories", "Cleaning Chemicals", "Housekeeping Equipment", "Disposable Supplies", "Restaurant Supplies", "Kitchen Equipment"];
+  const standardCategories = ["Guest Amenities", "Kitchen Care", "Linens", "Housekeeping", "Laundry", "Cleaning Chemicals"];
   const categories = ["All", ...standardCategories];
 
   // Map supplier ID to Name
@@ -91,7 +91,7 @@ export default function InventoryManager({
   const handleOpenAdd = () => {
     setSku("");
     setName("");
-    setCategory("Towels");
+    setCategory("Guest Amenities");
     setDescription("");
     setPrice(100);
     setCost(60);

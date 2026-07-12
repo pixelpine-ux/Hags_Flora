@@ -84,6 +84,32 @@
         "timestamp": { "type": "string" }
       },
       "required": ["id", "productId", "productName", "change", "type", "reason", "timestamp"]
+    },
+    "User": {
+      "title": "User",
+      "description": "Registered ERP user profile and authentication credentials.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "fullName": { "type": "string" },
+        "role": { "type": "string", "enum": ["System Administrator", "Inventory Officer", "Sales Manager"] },
+        "passwordHash": { "type": "string" },
+        "passwordSalt": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["email", "fullName", "role", "passwordHash", "passwordSalt"]
+    },
+    "Session": {
+      "title": "Session",
+      "description": "Active secure user session token on the server.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "fullName": { "type": "string" },
+        "role": { "type": "string" },
+        "expiresAt": { "type": "number" }
+      },
+      "required": ["email", "fullName", "role", "expiresAt"]
     }
   },
   "firestore": {
@@ -106,6 +132,14 @@
     "stockLogs/{logId}": {
       "schema": "#/entities/StockLog",
       "description": "Audit trail log records."
+    },
+    "users/{email}": {
+      "schema": "#/entities/User",
+      "description": "User profiles and credentials."
+    },
+    "sessions/{token}": {
+      "schema": "#/entities/Session",
+      "description": "Active backend authenticated sessions."
     }
   }
 }

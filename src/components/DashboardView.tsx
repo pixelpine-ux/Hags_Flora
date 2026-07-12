@@ -67,7 +67,7 @@ export default function DashboardView({
     }, {} as Record<string, number>)
   ).map(([name, value]) => ({ name, value }));
 
-  const COLORS = ["#6B705C", "#A5A58D", "#D4D3C9", "#2C3327", "#3A4234", "#8B8B7A"];
+  const COLORS = ["#2C3327", "#C6A15B", "#C06C5F", "#7FA074", "#587E8D", "#7C6885"];
 
   const formatCurrency = (val: number) => {
     return new Intl.NumberFormat("en-US", {

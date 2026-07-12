@@ -51,7 +51,7 @@ export default function Logo({ className = "", showText = true, size = "md", dar
             fill="url(#violetPrimary)" 
           />
           
-          {/* Top-Left Diagonal Fold (angles down-right towards center) */}
+          {/* Top-Left Diagonal Fold */}
           <path 
             d="M54 30 L70 38 L70 54 L54 46 Z" 
             fill="url(#violetLight)" 
@@ -69,7 +69,7 @@ export default function Logo({ className = "", showText = true, size = "md", dar
             fill="url(#purpleRoyal)" 
           />
           
-          {/* Bottom-Right Diagonal Fold (angles up-left towards center) */}
+          {/* Bottom-Right Diagonal Fold */}
           <path 
             d="M66 90 L50 82 L50 66 L66 74 Z" 
             fill="url(#violetLight)" 

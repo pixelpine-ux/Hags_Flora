@@ -51,9 +51,94 @@ export default function App() {
     quoteValuePending: 0
   });
 
+  interface UserProfile {
+    fullName: string;
+    email: string;
+    role: string;
+    tin: string;
+    officeAddress: string;
+  }
+
+  const DEFAULT_PROFILE: UserProfile = {
+    fullName: "Mastewal Abebe",
+    email: "iammastewal@gmail.com",
+    role: "Senior Sales Architect & Custodian",
+    tin: "1000760922570",
+    officeAddress: "Bole Sub City, Addis Ababa, Ethiopia"
+  };
+
+  const [profile, setProfile] = useState<UserProfile | null>(() => {
+    const saved = localStorage.getItem("hags_flora_user_profile");
+    if (saved) {
+      try { return JSON.parse(saved); } catch (e) { return null; }
+    }
+    const deleted = localStorage.getItem("hags_flora_user_profile_deleted");
+    if (deleted === "true") {
+      return null;
+    }
+    return null; // Don't default if not logged in yet
+  });
+
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [profileForm, setProfileForm] = useState<UserProfile>({
+    fullName: "",
+    email: "",
+    role: "",
+    tin: "1000760922570",
+    officeAddress: "Bole Sub City, Addis Ababa, Ethiopia"
+  });
+
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [dismissedNotifications, setDismissedNotifications] = useState<string[]>([]);
+
+  // Verify session on mount
+  useEffect(() => {
+    const verifySession = async () => {
+      const token = localStorage.getItem("hags_flora_session_token");
+      if (!token) {
+        setIsAuthenticated(false);
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const res = await fetch("/api/auth/verify", {
+          method: "POST",
+          headers: { 
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${token}`
+          }
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          const updatedProfile = {
+            fullName: data.user.fullName,
+            email: data.user.email,
+            role: data.user.role,
+            tin: "1000760922570",
+            officeAddress: "Bole Sub City, Addis Ababa, Ethiopia"
+          };
+          localStorage.setItem("hags_flora_user_profile", JSON.stringify(updatedProfile));
+          localStorage.setItem("hags_flora_authenticated", "true");
+          setProfile(updatedProfile);
+          setIsAuthenticated(true);
+        } else {
+          localStorage.removeItem("hags_flora_session_token");
+          localStorage.removeItem("hags_flora_user_profile");
+          localStorage.removeItem("hags_flora_authenticated");
+          setIsAuthenticated(false);
+        }
+      } catch (err) {
+        console.error("Session verification failed:", err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    verifySession();
+  }, []);
 
   // Fetch all core datasets
   const fetchAllData = async () => {
@@ -344,8 +429,49 @@ export default function App() {
     }))
   ].filter(n => !dismissedNotifications.includes(n.id));
 
+  const handleAuthSuccess = () => {
+    const saved = localStorage.getItem("hags_flora_user_profile");
+    if (saved) {
+      try {
+        setProfile(JSON.parse(saved));
+      } catch (e) {
+        setProfile(null);
+      }
+    } else {
+      const deleted = localStorage.getItem("hags_flora_user_profile_deleted");
+      if (deleted === "true") {
+        setProfile(null);
+      } else {
+        setProfile(null);
+      }
+    }
+    setIsAuthenticated(true);
+  };
+
+  const handleLogout = async () => {
+    const token = localStorage.getItem("hags_flora_session_token");
+    if (token) {
+      try {
+        await fetch("/api/auth/logout", {
+          method: "POST",
+          headers: { 
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${token}`
+          }
+        });
+      } catch (err) {
+        console.error("Logout request error:", err);
+      }
+    }
+    localStorage.removeItem("hags_flora_session_token");
+    localStorage.removeItem("hags_flora_user_profile");
+    localStorage.removeItem("hags_flora_authenticated");
+    setIsAuthenticated(false);
+    setIsProfileOpen(false);
+  };
+
   if (!isAuthenticated) {
-    return <PasscodeGate onSuccess={() => setIsAuthenticated(true)} />;
+    return <PasscodeGate onSuccess={handleAuthSuccess} />;
   }
 
   return (
@@ -359,6 +485,7 @@ export default function App() {
         onShowUserInfo={() => setIsProfileOpen(true)}
         isOpenOnMobile={isMobileSidebarOpen}
         onClose={() => setIsMobileSidebarOpen(false)}
+        profile={profile}
       />
 
       {/* Main Panel */}
@@ -490,16 +617,30 @@ export default function App() {
 
             {/* Profile */}
             <div 
-              onClick={() => setIsProfileOpen(true)}
+              onClick={() => {
+                if (!profile) {
+                  setProfileForm({
+                    fullName: "",
+                    email: "",
+                    role: "",
+                    tin: "",
+                    officeAddress: ""
+                  });
+                  setIsEditingProfile(true);
+                } else {
+                  setIsEditingProfile(false);
+                }
+                setIsProfileOpen(true);
+              }}
               className="flex items-center gap-2.5 hover:bg-natural-light/50 px-3 py-1.5 rounded-2xl cursor-pointer transition select-none"
               title="View your Security Profile"
             >
-              <div className="h-8 w-8 rounded-full bg-natural-accent flex items-center justify-center text-white font-bold text-xs shadow-inner">
-                MA
+              <div className="h-8 w-8 rounded-full bg-natural-accent flex items-center justify-center text-white font-bold text-xs shadow-inner uppercase">
+                {profile ? profile.fullName.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2) : "SP"}
               </div>
               <div className="hidden md:block text-left">
-                <p className="text-xs font-bold text-natural-dark">Mastewal Abebe</p>
-                <p className="text-[10px] text-natural-muted font-semibold tracking-wider uppercase">Senior Sales Architect</p>
+                <p className="text-xs font-bold text-natural-dark truncate max-w-[120px]">{profile ? profile.fullName : "Set Up Profile"}</p>
+                <p className="text-[10px] text-natural-muted font-semibold tracking-wider uppercase truncate max-w-[120px]">{profile ? profile.role : "Administrator"}</p>
               </div>
             </div>
 
@@ -507,10 +648,7 @@ export default function App() {
 
             {/* Quick Lock/Logout Button */}
             <button 
-              onClick={() => {
-                localStorage.removeItem("hags_flora_authenticated");
-                setIsAuthenticated(false);
-              }}
+              onClick={handleLogout}
               className="p-1.5 hover:bg-red-50 text-natural-muted hover:text-red-600 rounded-xl transition cursor-pointer"
               title="Lock Terminal (Sign Out)"
             >
@@ -567,91 +705,242 @@ export default function App() {
               </button>
 
               <div className="flex items-center gap-4">
-                <div className="h-16 w-16 rounded-full bg-natural-accent flex items-center justify-center text-white font-bold text-2xl shadow-md border-2 border-white/20">
-                  MA
+                <div className="h-16 w-16 rounded-full bg-natural-accent flex items-center justify-center text-white font-bold text-2xl shadow-md border-2 border-white/20 uppercase">
+                  {profile ? profile.fullName.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2) : "SP"}
                 </div>
                 <div>
                   <span className="px-2 py-0.5 bg-natural-accent/30 text-white text-[10px] font-bold rounded-full uppercase tracking-wider">
-                    System Administrator
+                    {profile ? "System Profile" : "Unconfigured Profile"}
                   </span>
-                  <h3 className="text-xl font-serif font-bold text-white mt-1">Mastewal Abebe</h3>
-                  <p className="text-xs text-natural-muted font-medium mt-0.5">Hags Flora PLC Lead Officer</p>
+                  <h3 className="text-xl font-serif font-bold text-white mt-1">
+                    {profile ? profile.fullName : "Set Up Profile"}
+                  </h3>
+                  <p className="text-xs text-natural-muted font-medium mt-0.5">
+                    {profile ? profile.role : "Define your ERP workspace role"}
+                  </p>
                 </div>
               </div>
             </div>
 
-            {/* Modal Body / Information Grid */}
-            <div className="p-8 space-y-6">
-              <h4 className="text-[10px] uppercase font-bold tracking-wider text-natural-accent border-b border-natural-border pb-2">
-                Corporate Credentials & Clearance
-              </h4>
+            {/* Modal Body / Information Grid or Form */}
+            {profile === null || isEditingProfile ? (
+              <form 
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!profileForm.fullName.trim() || !profileForm.email.trim() || !profileForm.role.trim() || !profileForm.tin.trim() || !profileForm.officeAddress.trim()) {
+                    alert("All fields, including Corporate TIN, are required to configure your profile.");
+                    return;
+                  }
+                  localStorage.setItem("hags_flora_user_profile", JSON.stringify(profileForm));
+                  localStorage.setItem("hags_flora_user_profile_deleted", "false");
+                  setProfile(profileForm);
+                  setIsEditingProfile(false);
+                }}
+                className="p-8 space-y-4"
+              >
+                <h4 className="text-[10px] uppercase font-bold tracking-wider text-natural-accent border-b border-natural-border pb-2">
+                  Configure Admin / Representative Credentials
+                </h4>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-4 gap-x-6 text-xs">
-                <div>
-                  <span className="text-natural-muted block mb-0.5 text-[10px] uppercase font-bold">Full Name</span>
-                  <strong className="text-natural-dark">Mastewal Abebe</strong>
-                </div>
+                <div className="space-y-3.5 text-xs text-natural-dark">
+                  <div>
+                    <label className="block text-[10px] font-bold text-natural-muted uppercase tracking-wider mb-1">Full Name</label>
+                    <input 
+                      type="text" 
+                      required
+                      placeholder="e.g. Mastewal Abebe"
+                      value={profileForm.fullName}
+                      onChange={(e) => setProfileForm(prev => ({ ...prev, fullName: e.target.value }))}
+                      className="w-full px-3 py-2 text-xs bg-white border border-natural-border rounded-xl focus:outline-none focus:border-natural-accent"
+                    />
+                  </div>
 
-                <div>
-                  <span className="text-natural-muted block mb-0.5 text-[10px] uppercase font-bold">Email Address</span>
-                  <strong className="text-natural-dark font-mono">iammastewal@gmail.com</strong>
-                </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-natural-muted uppercase tracking-wider mb-1">Email Address</label>
+                    <input 
+                      type="email" 
+                      required
+                      placeholder="e.g. info@hagsflora.com"
+                      value={profileForm.email}
+                      onChange={(e) => setProfileForm(prev => ({ ...prev, email: e.target.value }))}
+                      className="w-full px-3 py-2 text-xs bg-white border border-natural-border rounded-xl focus:outline-none focus:border-natural-accent font-mono"
+                    />
+                  </div>
 
-                <div>
-                  <span className="text-natural-muted block mb-0.5 text-[10px] uppercase font-bold">Role & Scope</span>
-                  <strong className="text-natural-dark">Senior Sales Architect & Custodian</strong>
-                </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-natural-muted uppercase tracking-wider mb-1">Role / Scope Description</label>
+                    <input 
+                      type="text" 
+                      required
+                      placeholder="e.g. Senior Sales Architect & Custodian"
+                      value={profileForm.role}
+                      onChange={(e) => setProfileForm(prev => ({ ...prev, role: e.target.value }))}
+                      className="w-full px-3 py-2 text-xs bg-white border border-natural-border rounded-xl focus:outline-none focus:border-natural-accent"
+                    />
+                  </div>
 
-                <div>
-                  <span className="text-natural-muted block mb-0.5 text-[10px] uppercase font-bold">Corporate TIN</span>
-                  <strong className="text-natural-dark font-mono">1000760922570</strong>
-                </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-natural-muted uppercase tracking-wider mb-1">Corporate TIN</label>
+                    <input 
+                      type="text" 
+                      required
+                      placeholder="e.g. 1000760922570"
+                      value={profileForm.tin}
+                      onChange={(e) => setProfileForm(prev => ({ ...prev, tin: e.target.value }))}
+                      className="w-full px-3 py-2 text-xs bg-white border border-natural-border rounded-xl focus:outline-none focus:border-natural-accent font-mono"
+                    />
+                  </div>
 
-                <div>
-                  <span className="text-natural-muted block mb-0.5 text-[10px] uppercase font-bold">Office Address</span>
-                  <strong className="text-natural-dark">Bole Sub City, Addis Ababa, Ethiopia</strong>
-                </div>
-
-                <div>
-                  <span className="text-natural-muted block mb-0.5 text-[10px] uppercase font-bold">Database Persistence</span>
-                  <div className="flex items-center gap-1.5 mt-0.5">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                    <strong className="text-natural-dark font-serif">Google Firestore Cloud</strong>
+                  <div>
+                    <label className="block text-[10px] font-bold text-natural-muted uppercase tracking-wider mb-1">Office / Physical Address</label>
+                    <input 
+                      type="text" 
+                      required
+                      placeholder="e.g. Bole Sub City, Addis Ababa, Ethiopia"
+                      value={profileForm.officeAddress}
+                      onChange={(e) => setProfileForm(prev => ({ ...prev, officeAddress: e.target.value }))}
+                      className="w-full px-3 py-2 text-xs bg-white border border-natural-border rounded-xl focus:outline-none focus:border-natural-accent"
+                    />
                   </div>
                 </div>
-              </div>
 
-              {/* Status footer inside card */}
-              <div className="bg-natural-light/50 p-4 rounded-2xl border border-natural-border flex gap-3 text-[11px] text-natural-muted leading-relaxed">
-                <svg className="w-5 h-5 text-natural-accent shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
-                </svg>
-                <p>
-                  Your current session is cryptographically secured. You have full authorized privileges to commit changes to the inventory, issue binding hotel quotes, and audit stock levels.
-                </p>
-              </div>
-            </div>
+                <div className="flex justify-end gap-3 pt-4 border-t border-natural-border">
+                  {profile !== null && (
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingProfile(false)}
+                      className="px-4 py-2 border border-natural-border text-natural-dark text-xs font-bold rounded-full transition hover:bg-natural-light"
+                    >
+                      Cancel
+                    </button>
+                  )}
+                  <button
+                    type="submit"
+                    className="px-5 py-2 bg-natural-accent text-white text-xs font-bold rounded-full transition hover:opacity-90"
+                  >
+                    Save Profile
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="p-8 space-y-6">
+                <h4 className="text-[10px] uppercase font-bold tracking-wider text-natural-accent border-b border-natural-border pb-2 flex justify-between items-center">
+                  <span>Corporate Credentials & Clearance</span>
+                  <div className="flex items-center gap-2">
+                    <button 
+                      onClick={() => {
+                        setProfileForm(profile);
+                        setIsEditingProfile(true);
+                      }}
+                      className="text-[9px] bg-natural-light border border-natural-border text-natural-dark px-2 py-1 rounded-md hover:bg-natural-border-light transition font-bold"
+                    >
+                      Edit Profile
+                    </button>
+                    <button 
+                      onClick={async () => {
+                        if (confirm("Are you sure you want to permanently delete your user profile and all identity data? This will clear all personal records from the database and sign you out.")) {
+                          const token = localStorage.getItem("hags_flora_session_token");
+                          if (token) {
+                            try {
+                              await fetch("/api/auth/delete-profile", {
+                                method: "POST",
+                                headers: { 
+                                  "Content-Type": "application/json",
+                                  "Authorization": `Bearer ${token}`
+                                }
+                              });
+                            } catch (err) {
+                              console.error("Backend delete profile error:", err);
+                            }
+                          }
 
-            {/* Modal Actions */}
-            <div className="bg-natural-light/30 border-t border-natural-border px-8 py-4 flex justify-between items-center">
-              <button 
-                type="button"
-                onClick={() => {
-                  localStorage.removeItem("hags_flora_authenticated");
-                  setIsAuthenticated(false);
-                  setIsProfileOpen(false);
-                }}
-                className="px-5 py-2.5 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold rounded-full transition cursor-pointer flex items-center gap-1.5 border border-red-200"
-              >
-                <LogOut className="w-3.5 h-3.5" /> Sign Out of Workspace
-              </button>
-              <button 
-                onClick={() => setIsProfileOpen(false)}
-                className="px-5 py-2.5 bg-natural-primary hover:bg-natural-hover text-white text-xs font-bold rounded-full transition cursor-pointer"
-              >
-                Close Profile
-              </button>
-            </div>
+                          localStorage.removeItem("hags_flora_user_profile");
+                          localStorage.setItem("hags_flora_user_profile_deleted", "true");
+                          localStorage.removeItem("hags_flora_session_token");
+                          localStorage.removeItem("hags_flora_authenticated");
+                          
+                          setProfile(null);
+                          setProfileForm({
+                            fullName: "",
+                            email: "",
+                            role: "",
+                            tin: "1000760922570",
+                            officeAddress: "Bole Sub City, Addis Ababa, Ethiopia"
+                          });
+                          setIsAuthenticated(false);
+                          setIsProfileOpen(false);
+                        }
+                      }}
+                      className="text-[9px] bg-red-50 border border-red-100 text-red-700 px-2 py-1 rounded-md hover:bg-red-100 transition font-bold"
+                    >
+                      Remove Profile
+                    </button>
+                  </div>
+                </h4>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-4 gap-x-6 text-xs">
+                  <div>
+                    <span className="text-natural-muted block mb-0.5 text-[10px] uppercase font-bold">Full Name</span>
+                    <strong className="text-natural-dark">{profile.fullName}</strong>
+                  </div>
+
+                  <div>
+                    <span className="text-natural-muted block mb-0.5 text-[10px] uppercase font-bold">Email Address</span>
+                    <strong className="text-natural-dark font-mono">{profile.email}</strong>
+                  </div>
+
+                  <div>
+                    <span className="text-natural-muted block mb-0.5 text-[10px] uppercase font-bold">Role & Scope</span>
+                    <strong className="text-natural-dark">{profile.role}</strong>
+                  </div>
+
+                  <div>
+                    <span className="text-natural-muted block mb-0.5 text-[10px] uppercase font-bold">Corporate TIN</span>
+                    <strong className="text-natural-dark font-mono">{profile.tin}</strong>
+                  </div>
+
+                  <div>
+                    <span className="text-natural-muted block mb-0.5 text-[10px] uppercase font-bold">Office Address</span>
+                    <strong className="text-natural-dark">{profile.officeAddress}</strong>
+                  </div>
+
+                  <div>
+                    <span className="text-natural-muted block mb-0.5 text-[10px] uppercase font-bold">Database Persistence</span>
+                    <div className="flex items-center gap-1.5 mt-0.5">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                      <strong className="text-natural-dark font-serif">Google Firestore Cloud</strong>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Status footer inside card */}
+                <div className="bg-natural-light/50 p-4 rounded-2xl border border-natural-border flex gap-3 text-[11px] text-natural-muted leading-relaxed">
+                  <svg className="w-5 h-5 text-natural-accent shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+                  </svg>
+                  <p>
+                    Your current session is secured. You have authorized privileges to commit changes to the inventory, issue hotel quotes, and audit stock levels.
+                  </p>
+                </div>
+
+                {/* Modal Actions */}
+                <div className="bg-natural-light/30 border-t border-natural-border px-0 pt-4 flex justify-between items-center">
+                  <button 
+                    type="button"
+                    onClick={handleLogout}
+                    className="px-5 py-2.5 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold rounded-full transition cursor-pointer flex items-center gap-1.5 border border-red-200"
+                  >
+                    <LogOut className="w-3.5 h-3.5" /> Sign Out of Workspace
+                  </button>
+                  <button 
+                    onClick={() => setIsProfileOpen(false)}
+                    className="px-5 py-2.5 bg-natural-primary hover:bg-natural-hover text-white text-xs font-bold rounded-full transition cursor-pointer"
+                  >
+                    Close Profile
+                  </button>
+                </div>
+              </div>
+            )}
 
           </div>
         </div>

@@ -17,23 +17,26 @@ export default function ClientsView({ clients, onAddClient }: ClientsViewProps) 
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
+  const [tin, setTin] = useState("");
 
   const filtered = clients.filter(c => 
     c.companyName.toLowerCase().includes(searchTerm.toLowerCase()) ||
     c.contactPerson.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    c.email.toLowerCase().includes(searchTerm.toLowerCase())
+    c.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (c.tin && c.tin.toLowerCase().includes(searchTerm.toLowerCase()))
   );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!companyName.trim()) return;
+    if (!companyName.trim() || !tin.trim()) return;
 
     await onAddClient({
       companyName,
       contactPerson,
       email,
       phone,
-      address
+      address,
+      tin
     });
 
     // Reset
@@ -42,6 +45,7 @@ export default function ClientsView({ clients, onAddClient }: ClientsViewProps) 
     setEmail("");
     setPhone("");
     setAddress("");
+    setTin("");
     setIsOpen(false);
   };
 
@@ -98,6 +102,10 @@ export default function ClientsView({ clients, onAddClient }: ClientsViewProps) 
                 <span>Officer: <strong className="text-natural-dark">{c.contactPerson}</strong></span>
               </div>
               <div className="flex items-center gap-2">
+                <span className="text-[9px] font-bold uppercase tracking-wider bg-natural-sand/30 px-1.5 py-0.5 rounded text-natural-dark">TIN</span>
+                <span className="text-natural-dark font-mono">{c.tin || "N/A"}</span>
+              </div>
+              <div className="flex items-center gap-2">
                 <Mail className="h-4 w-4 text-natural-muted/70" />
                 <span className="truncate text-natural-dark font-mono">{c.email}</span>
               </div>
@@ -144,6 +152,18 @@ export default function ClientsView({ clients, onAddClient }: ClientsViewProps) 
                   value={companyName}
                   onChange={(e) => setCompanyName(e.target.value)}
                   className="w-full px-3 py-2.5 text-xs bg-white border border-natural-border rounded-xl focus:outline-none focus:border-natural-accent text-natural-dark"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-natural-muted uppercase tracking-wider mb-1">Corporate TIN</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. 1000760922570"
+                  value={tin}
+                  onChange={(e) => setTin(e.target.value)}
+                  className="w-full px-3 py-2.5 text-xs bg-white border border-natural-border rounded-xl focus:outline-none focus:border-natural-accent text-natural-dark font-mono"
                 />
               </div>
 
