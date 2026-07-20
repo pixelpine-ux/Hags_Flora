@@ -10,7 +10,8 @@ import {
   ArrowUpDown, 
   X,
   History,
-  RotateCcw
+  RotateCcw,
+  Printer
 } from "lucide-react";
 import { Product, ProductUnit, Supplier } from "../../types";
 
@@ -43,6 +44,7 @@ export default function InventoryManager({
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isAdjustOpen, setIsAdjustOpen] = useState(false);
+  const [isPrintReportOpen, setIsPrintReportOpen] = useState(false);
   const [activeProduct, setActiveProduct] = useState<Product | null>(null);
 
   // Delete confirmation state
@@ -361,13 +363,22 @@ export default function InventoryManager({
           <p className="text-xs text-natural-muted">Track raw stock volumes, minimum thresholds, warehouse sections, and suppliers.</p>
         </div>
         
-        <button
-          id="add-item-launcher-btn"
-          onClick={handleOpenAdd}
-          className="px-5 py-2.5 bg-natural-accent hover:opacity-90 text-white rounded-full text-xs font-semibold flex items-center gap-2 shadow-sm cursor-pointer self-start md:self-auto transition-all"
-        >
-          <Plus className="h-4 w-4" /> Register New Product
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+          <button
+            onClick={() => setIsPrintReportOpen(true)}
+            className="px-5 py-2.5 bg-white border border-natural-border hover:bg-natural-border-light text-natural-dark rounded-full text-xs font-semibold flex items-center gap-2 shadow-xs cursor-pointer transition-all"
+          >
+            <Printer className="h-4 w-4 text-natural-muted" /> Print / PDF Report
+          </button>
+          
+          <button
+            id="add-item-launcher-btn"
+            onClick={handleOpenAdd}
+            className="px-5 py-2.5 bg-natural-accent hover:opacity-90 text-white rounded-full text-xs font-semibold flex items-center gap-2 shadow-sm cursor-pointer transition-all"
+          >
+            <Plus className="h-4 w-4" /> Register New Product
+          </button>
+        </div>
       </div>
 
       {/* Filter and Search Bar */}
@@ -950,6 +961,149 @@ export default function InventoryManager({
                 Yes, Delete Permanently
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Corporate Print Preview: Inventory Stock Report */}
+      {isPrintReportOpen && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-[32px] w-full max-w-4xl overflow-hidden shadow-2xl border border-natural-border animate-in fade-in zoom-in-95 duration-150 my-8">
+            
+            {/* Action Bar */}
+            <div className="p-4 bg-natural-primary text-white flex items-center justify-between print:hidden shrink-0">
+              <span className="text-[10px] font-bold font-mono text-natural-sand tracking-widest uppercase">Official inventory status preview</span>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => window.print()}
+                  className="px-4 py-2 bg-natural-accent hover:opacity-90 text-white rounded-full text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shadow-sm"
+                >
+                  <Printer className="h-3.5 w-3.5" /> Print / PDF Export
+                </button>
+                <button onClick={() => setIsPrintReportOpen(false)} className="text-natural-sand hover:text-white cursor-pointer p-1.5 hover:bg-natural-hover rounded-xl">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Print Area */}
+            <div id="print-area" className="p-10 space-y-8 bg-white text-natural-dark font-sans print:p-0">
+              
+              {/* Header block */}
+              <div className="flex justify-between items-start border-b border-natural-border-light pb-6">
+                <div>
+                  <h1 className="text-2xl font-serif italic text-natural-primary tracking-tight">Hags Flora</h1>
+                  <p className="text-[9px] text-natural-muted font-bold tracking-[0.2em] uppercase mt-1">Hotel Amenities & Hospitality Supplies PLC</p>
+                  
+                  <div className="text-[10px] text-natural-muted space-y-0.5 mt-4 leading-relaxed">
+                    <p>Bole Sub City, Woreda 03, Addis Ababa, Ethiopia</p>
+                    <p>Phone: +251-11-661-0011 | Email: sales@hagsflora.com</p>
+                    <p>TIN: 1000760922570</p>
+                  </div>
+                </div>
+
+                <div className="text-right">
+                  <span className="text-2xl font-serif tracking-widest uppercase text-natural-muted italic">STOCK REPORT</span>
+                  <div className="text-[11px] text-natural-muted space-y-1 mt-4">
+                    <p>Generated: <strong>{new Date().toLocaleString()}</strong></p>
+                    <p>Scope: <strong>{selectedCategory === "All" ? "Full Catalog" : selectedCategory}</strong></p>
+                    <p>Threshold: <strong>{stockFilter === "All" ? "All Levels" : "Low Stock Only"}</strong></p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Summary Stats Cards */}
+              <div className="grid grid-cols-4 gap-4 text-xs">
+                <div className="bg-natural-light p-4 rounded-2xl border border-natural-border-light text-center">
+                  <span className="text-[9px] font-bold text-natural-muted uppercase tracking-wider block">Total SKU Lines</span>
+                  <p className="font-mono text-xl font-bold text-natural-primary mt-1">{filteredProducts.length}</p>
+                </div>
+                <div className="bg-natural-light p-4 rounded-2xl border border-natural-border-light text-center">
+                  <span className="text-[9px] font-bold text-natural-muted uppercase tracking-wider block">Total Stock Volume</span>
+                  <p className="font-mono text-xl font-bold text-natural-primary mt-1">
+                    {filteredProducts.reduce((acc, p) => acc + p.quantity, 0)} <span className="text-[10px] font-sans font-medium text-natural-muted">units</span>
+                  </p>
+                </div>
+                <div className="bg-natural-light p-4 rounded-2xl border border-natural-border-light text-center">
+                  <span className="text-[9px] font-bold text-natural-muted uppercase tracking-wider block">Valuation Asset (Cost)</span>
+                  <p className="font-mono text-xl font-bold text-natural-accent mt-1">
+                    {filteredProducts.reduce((acc, p) => acc + (p.quantity * (p.cost || 0)), 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span className="text-[10px] font-sans font-medium text-natural-muted">ETB</span>
+                  </p>
+                </div>
+                <div className="bg-natural-light p-4 rounded-2xl border border-natural-border-light text-center">
+                  <span className="text-[9px] font-bold text-natural-muted uppercase tracking-wider block">Low Stock Alert Lines</span>
+                  <p className="font-mono text-xl font-bold text-red-600 mt-1">
+                    {filteredProducts.filter(p => p.quantity <= p.minStock).length} <span className="text-[10px] font-sans font-medium text-natural-muted">SKUs</span>
+                  </p>
+                </div>
+              </div>
+
+              {/* Items list */}
+              <div className="space-y-2">
+                <table className="w-full text-left text-[11px] border-collapse">
+                  <thead>
+                    <tr className="bg-natural-primary text-white text-[9px] font-bold uppercase tracking-wider">
+                      <th className="p-2.5 pl-4 rounded-l-xl">SKU</th>
+                      <th className="p-2.5">Item Name</th>
+                      <th className="p-2.5">Category</th>
+                      <th className="p-2.5">Location</th>
+                      <th className="p-2.5 text-center">Stock Level</th>
+                      <th className="p-2.5 text-right">Unit Cost</th>
+                      <th className="p-2.5 text-right pr-4 rounded-r-xl">Asset Value (ETB)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-natural-border-light">
+                    {filteredProducts.map((prod, idx) => {
+                      const isLowStock = prod.quantity <= prod.minStock;
+                      const assetValue = prod.quantity * (prod.cost || 0);
+                      return (
+                        <tr key={idx} className="hover:bg-natural-light/20">
+                          <td className="p-2.5 pl-4 font-mono font-bold text-natural-muted">{prod.sku}</td>
+                          <td className="p-2.5 font-serif font-medium text-natural-dark">
+                            {prod.name}
+                            {isLowStock && <span className="text-red-600 font-bold ml-1" title="Low Stock Warning">*</span>}
+                          </td>
+                          <td className="p-2.5 text-natural-muted">{prod.category}</td>
+                          <td className="p-2.5 text-natural-muted font-mono">{prod.location || "—"}</td>
+                          <td className={`p-2.5 text-center font-mono font-bold ${isLowStock ? "text-red-600" : "text-natural-dark"}`}>
+                            {prod.quantity} {prod.unit}
+                          </td>
+                          <td className="p-2.5 text-right font-mono text-natural-muted">{(prod.cost || 0).toFixed(2)}</td>
+                          <td className="p-2.5 text-right pr-4 font-mono font-bold text-natural-dark">
+                            {assetValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Signatures */}
+              <div className="grid grid-cols-2 gap-12 pt-16 border-t border-natural-border-light text-xs">
+                <div className="text-center space-y-4">
+                  <div className="border-b border-natural-border w-48 mx-auto h-8"></div>
+                  <span className="text-[9px] font-bold text-natural-muted uppercase tracking-wider">Inventory Auditor / Officer</span>
+                </div>
+                <div className="text-center space-y-4">
+                  <div className="border-b border-natural-border w-48 mx-auto h-8"></div>
+                  <span className="text-[9px] font-bold text-natural-muted uppercase tracking-wider">Warehouse Manager & Stamp</span>
+                </div>
+              </div>
+
+            </div>
+
+            {/* Footer */}
+            <div className="p-4 bg-natural-light/50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 text-center text-[10px] text-natural-muted border-t border-natural-border-light print:hidden shrink-0">
+              <span>Report generated automatically by HAGS FLORA ERP. Pricing values in Ethiopian Birr (ETB).</span>
+              <button
+                onClick={() => setIsPrintReportOpen(false)}
+                className="px-5 py-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-full text-xs font-semibold transition cursor-pointer"
+              >
+                Close / Return to Inventory
+              </button>
+            </div>
+
           </div>
         </div>
       )}
