@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { 
   Search, 
   Filter, 
@@ -21,6 +21,8 @@ interface InventoryManagerProps {
   onUpdateProduct: (id: string, product: Partial<Product>) => Promise<void>;
   onDeleteProduct: (id: string) => Promise<void>;
   onAdjustStock: (productId: string, change: number, reason: string) => Promise<void>;
+  autoOpenAdd?: boolean;
+  onClearAutoOpenAdd?: () => void;
 }
 
 export default function InventoryManager({
@@ -29,7 +31,9 @@ export default function InventoryManager({
   onAddProduct,
   onUpdateProduct,
   onDeleteProduct,
-  onAdjustStock
+  onAdjustStock,
+  autoOpenAdd,
+  onClearAutoOpenAdd
 }: InventoryManagerProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
@@ -102,6 +106,15 @@ export default function InventoryManager({
     setLocation("Warehouse A");
     setIsAddOpen(true);
   };
+
+  useEffect(() => {
+    if (autoOpenAdd) {
+      handleOpenAdd();
+      if (onClearAutoOpenAdd) {
+        onClearAutoOpenAdd();
+      }
+    }
+  }, [autoOpenAdd, onClearAutoOpenAdd]);
 
   const handleOpenEdit = (prod: Product) => {
     setActiveProduct(prod);
@@ -189,9 +202,13 @@ export default function InventoryManager({
     setAiGenerating(true);
     setAiError("");
     try {
+      const token = localStorage.getItem("hags_flora_session_token");
       const response = await fetch("/api/gemini/assist", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { 
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token || ""}`
+        },
         body: JSON.stringify({ 
           prompt: `Generate an elegant product description for a premium hotel amenity named "${name}" in category "${category}" with unit "${unit}".`,
           type: "description"
@@ -211,103 +228,125 @@ export default function InventoryManager({
     }
   };
 
-  const renderProductCard = (prod: Product) => {
-    const isLowStock = prod.quantity <= prod.minStock;
+  const renderProductTable = (catProducts: Product[]) => {
     return (
-      <div 
-        key={prod.id} 
-        id={`product-card-${prod.id}`}
-        className={`bg-white rounded-[32px] border transition-all hover:shadow-md relative overflow-hidden flex flex-col justify-between ${
-          isLowStock ? 'border-red-200 shadow-sm shadow-red-500/5' : 'border-natural-border shadow-sm'
-        }`}
-      >
-        {/* Product Card Top Accent */}
-        {isLowStock && (
-          <div className="absolute top-0 left-0 right-0 h-1.5 bg-red-500" />
-        )}
+      <div className="bg-white rounded-[24px] border border-natural-border shadow-sm overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-natural-light/60 border-b border-natural-border text-[10px] font-bold text-natural-muted uppercase tracking-wider">
+                <th className="p-4 pl-6">SKU / Item</th>
+                <th className="p-4">Description</th>
+                <th className="p-4 text-center">Stock Level</th>
+                <th className="p-4 text-right">Cost (ETB)</th>
+                <th className="p-4 text-right">Price (ETB)</th>
+                <th className="p-4">Location</th>
+                <th className="p-4">Supplier</th>
+                <th className="p-4 pr-6 text-center">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-natural-border-light text-xs">
+              {catProducts.map((prod) => {
+                const isLowStock = prod.quantity <= prod.minStock;
+                return (
+                  <tr key={prod.id} id={`product-row-${prod.id}`} className="hover:bg-natural-light/30 transition-colors">
+                    {/* SKU / Name */}
+                    <td className="p-4 pl-6">
+                      <div className="space-y-1">
+                        <span className="text-[10px] font-mono font-bold px-2 py-0.5 bg-natural-light border border-natural-border text-natural-dark rounded">
+                          {prod.sku}
+                        </span>
+                        <div className="font-serif font-bold text-natural-dark text-sm mt-1">{prod.name}</div>
+                      </div>
+                    </td>
+                    {/* Description */}
+                    <td className="p-4 text-natural-muted max-w-[200px] truncate" title={prod.description}>
+                      {prod.description || "—"}
+                    </td>
+                    {/* Stock Level */}
+                    <td className="p-4 text-center">
+                      <div className="flex flex-col items-center">
+                        <span className={`font-mono font-bold text-sm ${isLowStock ? "text-red-600 font-extrabold" : "text-natural-dark"}`}>
+                          {prod.quantity} {prod.unit}
+                        </span>
+                        <span className="text-[9px] text-natural-muted">Min: {prod.minStock}</span>
+                        {isLowStock && (
+                          <span className="inline-block mt-1 px-1.5 py-0.5 bg-red-50 text-red-600 border border-red-100 rounded text-[8px] font-bold uppercase tracking-tight">
+                            Low Stock
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    {/* Cost */}
+                    <td className="p-4 text-right font-mono text-natural-muted">
+                      {prod.cost ? prod.cost.toFixed(2) : "0.00"}
+                    </td>
+                    {/* Price */}
+                    <td className="p-4 text-right font-mono font-bold text-natural-dark">
+                      {prod.price ? prod.price.toFixed(2) : "0.00"}
+                    </td>
+                    {/* Location */}
+                    <td className="p-4">
+                      <span className="px-2 py-1 bg-natural-light border border-natural-border-light text-natural-dark rounded-md text-[10px]">
+                        {prod.location || "—"}
+                      </span>
+                    </td>
+                    {/* Supplier */}
+                    <td className="p-4 text-natural-dark font-medium max-w-[150px] truncate" title={getSupplierName(prod.supplierId)}>
+                      {getSupplierName(prod.supplierId)}
+                    </td>
+                    {/* Actions */}
+                    <td className="p-4 pr-6">
+                      <div className="flex items-center justify-center gap-1.5">
+                        <button
+                          onClick={() => handleOpenAdjust(prod)}
+                          className="px-2.5 py-1.5 bg-natural-primary hover:bg-natural-hover text-white rounded-md text-[10px] font-bold transition flex items-center gap-1 cursor-pointer"
+                          title="Adjust Stock Level"
+                        >
+                          <ArrowUpDown className="h-3 w-3" /> Adjust
+                        </button>
+                        <button
+                          onClick={() => handleOpenEdit(prod)}
+                          className="p-1.5 hover:bg-natural-light text-natural-muted hover:text-natural-dark rounded-md transition cursor-pointer"
+                          title="Edit Item Details"
+                        >
+                          <Edit className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          onClick={() => {
+                            setProductToDelete(prod);
+                            setIsDeleteConfirmOpen(true);
+                          }}
+                          className="p-1.5 hover:bg-red-50 text-natural-muted hover:text-red-500 rounded-md transition cursor-pointer"
+                          title="Delete Item"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  };
 
-        <div className="p-6 flex-1 space-y-4">
-          {/* SKU and Category Tags */}
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-mono font-bold px-2.5 py-0.5 bg-natural-light border border-natural-border text-natural-dark rounded-lg">
-              {prod.sku}
-            </span>
-            <span className="text-[10px] font-bold text-natural-accent bg-natural-light/80 px-3 py-1 rounded-full border border-natural-border-light">
-              {prod.category}
-            </span>
-          </div>
-
-          {/* Name & Description */}
-          <div className="space-y-1.5">
-            <h3 className="font-serif text-base text-natural-dark font-medium line-clamp-1">{prod.name}</h3>
-            <p className="text-xs text-natural-muted line-clamp-2 min-h-[32px] leading-relaxed">{prod.description || "No description provided."}</p>
-          </div>
-
-          {/* KPI Metrics inside Card */}
-          <div className="grid grid-cols-2 gap-4 bg-natural-light/60 p-4 rounded-2xl border border-natural-border-light">
-            <div>
-              <span className="text-[9px] text-natural-muted block uppercase font-bold tracking-wider">Stock Volume</span>
-              <div className="flex items-baseline gap-1 mt-0.5">
-                <span className={`text-lg font-extrabold ${isLowStock ? 'text-red-500' : 'text-natural-dark'}`}>
-                  {prod.quantity}
-                </span>
-                <span className="text-[10px] text-natural-muted font-mono">{prod.unit}</span>
-              </div>
-            </div>
-            <div>
-              <span className="text-[9px] text-natural-muted block uppercase font-bold tracking-wider">Unit Price</span>
-              <div className="flex items-baseline gap-1 mt-0.5">
-                <span className="text-lg font-extrabold text-natural-dark font-mono">
-                  {prod.price}
-                </span>
-                <span className="text-[10px] text-natural-muted font-mono">ETB</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Details Footer tags */}
-          <div className="flex flex-wrap gap-2 text-[10px]">
-            <span className="bg-natural-light px-2.5 py-1 rounded-xl border border-natural-border-light text-natural-muted">
-              Loc: <strong className="text-natural-dark">{prod.location}</strong>
-            </span>
-            <span className="bg-natural-light px-2.5 py-1 rounded-xl border border-natural-border-light text-natural-muted truncate max-w-[150px]">
-              Vendor: <strong className="text-natural-dark">{getSupplierName(prod.supplierId)}</strong>
+  const renderCategorySection = (catName: string, catProducts: Product[]) => {
+    return (
+      <div key={catName} className="space-y-4 border-t border-natural-border-light pt-6 first:border-none first:pt-0">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-natural-accent"></span>
+            <h3 className="font-serif text-lg font-bold text-natural-dark tracking-tight">{catName}</h3>
+            <span className="px-2 py-0.5 bg-natural-light border border-natural-border text-natural-muted rounded-full text-[10px] font-bold">
+              {catProducts.length} {catProducts.length === 1 ? 'item' : 'items'}
             </span>
           </div>
         </div>
-
-        {/* Action Buttons */}
-        <div className="p-4 bg-natural-light/50 border-t border-natural-border-light flex items-center justify-between gap-2 rounded-b-[32px]">
-          <button
-            id={`adjust-stock-launcher-${prod.id}`}
-            onClick={() => handleOpenAdjust(prod)}
-            className="px-4 py-2 bg-natural-primary hover:bg-natural-hover text-white font-semibold text-xs rounded-full transition flex items-center gap-1.5 cursor-pointer shadow-sm"
-          >
-            <ArrowUpDown className="h-3.5 w-3.5" /> Adjust Stock
-          </button>
-          
-          <div className="flex items-center gap-1">
-            <button
-              id={`edit-item-launcher-${prod.id}`}
-              onClick={() => handleOpenEdit(prod)}
-              className="p-2 hover:bg-natural-light text-natural-muted hover:text-natural-dark rounded-xl transition cursor-pointer"
-              title="Edit Item Details"
-            >
-              <Edit className="h-4 w-4" />
-            </button>
-            <button
-              id={`delete-item-btn-${prod.id}`}
-              onClick={() => {
-                setProductToDelete(prod);
-                setIsDeleteConfirmOpen(true);
-              }}
-              className="p-2 hover:bg-red-50 text-natural-muted hover:text-red-600 rounded-xl transition cursor-pointer"
-              title="Delete Item"
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
+        {renderProductTable(catProducts)}
       </div>
     );
   };
@@ -385,7 +424,7 @@ export default function InventoryManager({
         </div>
       </div>
 
-      {/* Main Catalog - Grouped or Flat */}
+      {/* Main Catalog - Grouped strictly by category */}
       {filteredProducts.length === 0 ? (
         <div className="py-16 text-center bg-white rounded-[32px] border border-natural-border shadow-sm space-y-4">
           <div className="h-12 w-12 bg-natural-light text-natural-muted rounded-full flex items-center justify-center mx-auto">
@@ -405,27 +444,12 @@ export default function InventoryManager({
           {standardCategories.map(cat => {
             const catProducts = filteredProducts.filter(p => p.category === cat);
             if (catProducts.length === 0) return null;
-            return (
-              <div key={cat} className="space-y-5 border-t border-natural-border-light pt-6 first:border-none first:pt-0">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-                    <h3 className="font-serif text-lg font-bold text-natural-dark tracking-tight">{cat}</h3>
-                    <span className="px-2.5 py-0.5 bg-natural-light border border-natural-border text-natural-muted rounded-full text-[10px] font-bold">
-                      {catProducts.length} {catProducts.length === 1 ? 'item' : 'items'}
-                    </span>
-                  </div>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                  {catProducts.map(prod => renderProductCard(prod))}
-                </div>
-              </div>
-            );
+            return renderCategorySection(cat, catProducts);
           })}
         </div>
       ) : (
-        <div id="catalog-card-grid" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {filteredProducts.map(prod => renderProductCard(prod))}
+        <div className="space-y-12" id="catalog-grouped-list">
+          {renderCategorySection(selectedCategory, filteredProducts)}
         </div>
       )}
 

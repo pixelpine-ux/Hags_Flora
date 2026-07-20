@@ -234,9 +234,13 @@ export default function QuotationManager({
     setAiSuccessMessage("");
 
     try {
+      const token = localStorage.getItem("hags_flora_session_token");
       const response = await fetch("/api/gemini/assist", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { 
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token || ""}`
+        },
         body: JSON.stringify({
           prompt: aiInputText,
           type: "quotation"
@@ -670,19 +674,22 @@ export default function QuotationManager({
                 {/* Section 2: Catalog Quick Adder */}
                 <div className="space-y-2">
                   <span className="block text-[10px] font-bold text-natural-muted uppercase tracking-wider">Quick Add products from Catalog</span>
-                  <div className="flex flex-wrap gap-2 max-h-[110px] overflow-y-auto p-2 bg-natural-light/50 rounded-2xl border border-natural-border-light">
-                    {products.map(p => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => handleAddProductToQuote(p.id)}
-                        className="px-3 py-1 bg-white border border-natural-border hover:border-natural-accent text-natural-dark hover:text-natural-accent rounded-full text-[10px] font-semibold flex items-center gap-1.5 transition cursor-pointer"
-                      >
-                        <Plus className="h-3 w-3 shrink-0 text-natural-accent" />
-                        <span>{p.sku}</span>
-                        <span className="text-natural-muted">({p.quantity} left)</span>
-                      </button>
-                    ))}
+                  <div className="flex flex-wrap gap-2.5 p-3.5 bg-natural-light/50 rounded-2xl border border-natural-border-light">
+                    {(() => {
+                      const standardCategories = ["Guest Amenities", "Kitchen Care", "Linens", "Housekeeping", "Laundry", "Cleaning Chemicals"];
+                      return standardCategories.map(cat => {
+                        const catProducts = products.filter(p => p.category === cat);
+                        if (catProducts.length === 0) return null;
+                        return (
+                          <CategoryDropdown 
+                            key={cat} 
+                            category={cat} 
+                            products={catProducts} 
+                            onAdd={handleAddProductToQuote} 
+                          />
+                        );
+                      });
+                    })()}
                   </div>
                 </div>
 
@@ -992,6 +999,68 @@ export default function QuotationManager({
         </div>
       )}
 
+    </div>
+  );
+}
+
+function CategoryDropdown({ 
+  category, 
+  products, 
+  onAdd 
+}: { 
+  category: string; 
+  products: Product[]; 
+  onAdd: (id: string) => void; 
+  key?: string;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <div className="relative inline-block text-left w-full sm:w-auto">
+      <button
+        type="button"
+        onClick={() => setIsOpen(!isOpen)}
+        className="w-full sm:w-48 px-3 py-1.5 bg-white border border-natural-border hover:border-natural-accent text-natural-dark hover:text-natural-accent rounded-xl text-[11px] font-semibold flex items-center justify-between gap-1 transition cursor-pointer"
+      >
+        <span className="truncate">{category}</span>
+        <div className="flex items-center gap-1 shrink-0">
+          <span className="text-[9px] bg-natural-light px-1.5 py-0.2 rounded-full text-natural-muted font-bold">
+            {products.length}
+          </span>
+          <svg className={`w-3 h-3 text-natural-muted transition-transform ${isOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
+          </svg>
+        </div>
+      </button>
+
+      {isOpen && (
+        <>
+          <div className="fixed inset-0 z-10" onClick={() => setIsOpen(false)} />
+          <div className="absolute left-0 mt-1 w-64 bg-white border border-natural-border rounded-xl shadow-lg z-20 py-1 max-h-56 overflow-y-auto animate-in fade-in slide-in-from-top-1 duration-100">
+            {products.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => {
+                  onAdd(p.id);
+                  setIsOpen(false);
+                }}
+                className="w-full text-left px-3 py-1.5 text-[11px] hover:bg-natural-light/60 transition-colors flex flex-col gap-0.5 border-b border-natural-light last:border-b-0 cursor-pointer"
+              >
+                <div className="flex items-center justify-between w-full">
+                  <span className="font-mono font-bold text-[9px] px-1 py-0.2 bg-natural-light border border-natural-border rounded text-natural-dark">
+                    {p.sku}
+                  </span>
+                  <span className={`text-[9px] font-bold ${p.quantity <= p.minStock ? 'text-red-500' : 'text-natural-muted'}`}>
+                    {p.quantity} left
+                  </span>
+                </div>
+                <div className="text-natural-dark font-medium truncate w-full">{p.name}</div>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }

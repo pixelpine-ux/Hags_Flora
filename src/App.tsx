@@ -91,6 +91,7 @@ export default function App() {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [dismissedNotifications, setDismissedNotifications] = useState<string[]>([]);
+  const [autoOpenAddProduct, setAutoOpenAddProduct] = useState(false);
 
   // Verify session on mount
   useEffect(() => {
@@ -144,14 +145,19 @@ export default function App() {
   const fetchAllData = async () => {
     setLoading(true);
     setError(null);
+    const token = localStorage.getItem("hags_flora_session_token");
+    const headers = {
+      "Authorization": `Bearer ${token || ""}`
+    };
+
     try {
       const [pRes, cRes, sRes, qRes, lRes, statRes] = await Promise.all([
-        fetch("/api/products"),
-        fetch("/api/clients"),
-        fetch("/api/suppliers"),
-        fetch("/api/quotes"),
-        fetch("/api/stock-logs"),
-        fetch("/api/dashboard-stats")
+        fetch("/api/products", { headers }),
+        fetch("/api/clients", { headers }),
+        fetch("/api/suppliers", { headers }),
+        fetch("/api/quotes", { headers }),
+        fetch("/api/stock-logs", { headers }),
+        fetch("/api/dashboard-stats", { headers })
       ]);
 
       if (!pRes.ok || !cRes.ok || !sRes.ok || !qRes.ok || !lRes.ok || !statRes.ok) {
@@ -187,8 +193,13 @@ export default function App() {
 
   // Sync Stats helper
   const syncStats = async () => {
+    const token = localStorage.getItem("hags_flora_session_token");
     try {
-      const res = await fetch("/api/dashboard-stats");
+      const res = await fetch("/api/dashboard-stats", {
+        headers: {
+          "Authorization": `Bearer ${token || ""}`
+        }
+      });
       if (res.ok) {
         const data = await res.json();
         setStats(data);
@@ -203,10 +214,14 @@ export default function App() {
   // ----------------------------------------------------
 
   const handleAddProduct = async (prod: Omit<Product, "id" | "createdAt">) => {
+    const token = localStorage.getItem("hags_flora_session_token");
     try {
       const res = await fetch("/api/products", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { 
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token || ""}`
+        },
         body: JSON.stringify(prod)
       });
       if (!res.ok) throw new Error("Could not register product SKU.");
@@ -218,10 +233,14 @@ export default function App() {
   };
 
   const handleUpdateProduct = async (id: string, prod: Partial<Product>) => {
+    const token = localStorage.getItem("hags_flora_session_token");
     try {
       const res = await fetch(`/api/products/${id}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: { 
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token || ""}`
+        },
         body: JSON.stringify(prod)
       });
       if (!res.ok) throw new Error("Could not update product details.");
@@ -233,9 +252,13 @@ export default function App() {
   };
 
   const handleDeleteProduct = async (id: string) => {
+    const token = localStorage.getItem("hags_flora_session_token");
     try {
       const res = await fetch(`/api/products/${id}`, {
-        method: "DELETE"
+        method: "DELETE",
+        headers: {
+          "Authorization": `Bearer ${token || ""}`
+        }
       });
       if (!res.ok) throw new Error("Could not delete product SKU from directory.");
       
@@ -246,10 +269,14 @@ export default function App() {
   };
 
   const handleAdjustStock = async (productId: string, change: number, reason: string) => {
+    const token = localStorage.getItem("hags_flora_session_token");
     try {
       const res = await fetch("/api/products/stock-adjust", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { 
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token || ""}`
+        },
         body: JSON.stringify({ productId, change, reason })
       });
       if (!res.ok) {
@@ -264,10 +291,14 @@ export default function App() {
   };
 
   const handleAddQuote = async (quote: Omit<Quote, "id" | "quoteNumber">) => {
+    const token = localStorage.getItem("hags_flora_session_token");
     try {
       const res = await fetch("/api/quotes", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { 
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token || ""}`
+        },
         body: JSON.stringify(quote)
       });
       if (!res.ok) {
@@ -282,10 +313,14 @@ export default function App() {
   };
 
   const handleUpdateQuote = async (id: string, quote: Partial<Quote>) => {
+    const token = localStorage.getItem("hags_flora_session_token");
     try {
       const res = await fetch(`/api/quotes/${id}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: { 
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token || ""}`
+        },
         body: JSON.stringify(quote)
       });
       if (!res.ok) {
@@ -300,10 +335,14 @@ export default function App() {
   };
 
   const handleAddClient = async (client: Omit<Client, "id">) => {
+    const token = localStorage.getItem("hags_flora_session_token");
     try {
       const res = await fetch("/api/clients", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { 
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token || ""}`
+        },
         body: JSON.stringify(client)
       });
       if (!res.ok) throw new Error("Could not register client hotel.");
@@ -315,10 +354,14 @@ export default function App() {
   };
 
   const handleAddSupplier = async (supplier: Omit<Supplier, "id">) => {
+    const token = localStorage.getItem("hags_flora_session_token");
     try {
       const res = await fetch("/api/suppliers", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { 
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token || ""}`
+        },
         body: JSON.stringify(supplier)
       });
       if (!res.ok) throw new Error("Could not onboard vendor supplier.");
@@ -345,6 +388,10 @@ export default function App() {
             onQuickRestock={(productId, amount) => {
               handleAdjustStock(productId, amount, "Quick restock from Dashboard");
             }}
+            onAddProductClick={() => {
+              setAutoOpenAddProduct(true);
+              setCurrentTab("inventory");
+            }}
           />
         );
       case "inventory":
@@ -356,6 +403,8 @@ export default function App() {
             onUpdateProduct={handleUpdateProduct}
             onDeleteProduct={handleDeleteProduct}
             onAdjustStock={handleAdjustStock}
+            autoOpenAdd={autoOpenAddProduct}
+            onClearAutoOpenAdd={() => setAutoOpenAddProduct(false)}
           />
         );
       case "quotations":

@@ -1,20 +1,20 @@
-import { Request, Response } from "express";
-import { getDB, saveDB, syncDocToFirestore } from "../services/databaseService.js";
+import { Response } from "express";
+import { getUserDB, saveUserDB } from "../services/databaseService.js";
 import { Supplier } from "../../src/types.js";
+import { AuthenticatedRequest } from "../middleware/authMiddleware.js";
 
-export function getSuppliers(req: Request, res: Response): void {
-  const db = getDB();
+export async function getSuppliers(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const db = await getUserDB(req.userEmail!);
   res.json(db.suppliers);
 }
 
-export function createSupplier(req: Request, res: Response): void {
-  const db = getDB();
+export async function createSupplier(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const db = await getUserDB(req.userEmail!);
   const newSupplier: Supplier = {
     id: `sup-${Date.now()}`,
     ...req.body
   };
   db.suppliers.push(newSupplier);
-  saveDB(db);
-  syncDocToFirestore("suppliers", newSupplier.id, newSupplier);
+  await saveUserDB(req.userEmail!, db);
   res.status(201).json(newSupplier);
 }

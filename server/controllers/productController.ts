@@ -1,14 +1,15 @@
-import { Request, Response } from "express";
-import { getDB, saveDB, syncDocToFirestore, syncDocDeleteFromFirestore } from "../services/databaseService.js";
+import { Response } from "express";
+import { getUserDB, saveUserDB } from "../services/databaseService.js";
 import { Product, StockLog } from "../../src/types.js";
+import { AuthenticatedRequest } from "../middleware/authMiddleware.js";
 
-export function getProducts(req: Request, res: Response): void {
-  const db = getDB();
+export async function getProducts(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const db = await getUserDB(req.userEmail!);
   res.json(db.products);
 }
 
-export function createProduct(req: Request, res: Response): void {
-  const db = getDB();
+export async function createProduct(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const db = await getUserDB(req.userEmail!);
   const newProduct: Product = {
     id: `prod-${Date.now()}`,
     createdAt: new Date().toISOString(),
@@ -28,14 +29,12 @@ export function createProduct(req: Request, res: Response): void {
   };
   db.stockLogs.unshift(log);
   
-  saveDB(db);
-  syncDocToFirestore("products", newProduct.id, newProduct);
-  syncDocToFirestore("stockLogs", log.id, log);
+  await saveUserDB(req.userEmail!, db);
   res.status(201).json(newProduct);
 }
 
-export function updateProduct(req: Request, res: Response): void {
-  const db = getDB();
+export async function updateProduct(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const db = await getUserDB(req.userEmail!);
   const index = db.products.findIndex(p => p.id === req.params.id);
   if (index === -1) {
     res.status(404).json({ error: "Product not found" });
@@ -66,30 +65,25 @@ export function updateProduct(req: Request, res: Response): void {
   }
 
   db.products[index] = updated;
-  saveDB(db);
-  syncDocToFirestore("products", updated.id, updated);
-  if (log) {
-    syncDocToFirestore("stockLogs", log.id, log);
-  }
+  await saveUserDB(req.userEmail!, db);
   res.json(updated);
 }
 
-export function deleteProduct(req: Request, res: Response): void {
-  const db = getDB();
+export async function deleteProduct(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const db = await getUserDB(req.userEmail!);
   const initialLen = db.products.length;
   db.products = db.products.filter(p => p.id !== req.params.id);
   if (db.products.length === initialLen) {
     res.status(404).json({ error: "Product not found" });
     return;
   }
-  saveDB(db);
-  syncDocDeleteFromFirestore("products", req.params.id);
+  await saveUserDB(req.userEmail!, db);
   res.json({ success: true, message: "Product deleted" });
 }
 
-export function adjustStock(req: Request, res: Response): void {
+export async function adjustStock(req: AuthenticatedRequest, res: Response): Promise<void> {
   const { productId, change, reason, type } = req.body;
-  const db = getDB();
+  const db = await getUserDB(req.userEmail!);
   const product = db.products.find(p => p.id === productId);
   if (!product) {
     res.status(404).json({ error: "Product not found" });
@@ -114,8 +108,6 @@ export function adjustStock(req: Request, res: Response): void {
   };
   
   db.stockLogs.unshift(log);
-  saveDB(db);
-  syncDocToFirestore("products", product.id, product);
-  syncDocToFirestore("stockLogs", log.id, log);
+  await saveUserDB(req.userEmail!, db);
   res.json({ product, log });
 }

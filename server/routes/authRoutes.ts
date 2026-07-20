@@ -17,7 +17,7 @@ interface UserRecord {
   createdAt: string;
 }
 
-interface SessionRecord {
+export interface SessionRecord {
   email: string;
   fullName: string;
   role: string;
@@ -105,7 +105,7 @@ async function dbDeleteUser(email: string): Promise<void> {
   saveLocalDB(local);
 }
 
-async function dbGetSession(token: string): Promise<SessionRecord | null> {
+export async function dbGetSession(token: string): Promise<SessionRecord | null> {
   try {
     const data = await firestoreGetDoc("sessions", token);
     if (data) return data as SessionRecord;
@@ -129,7 +129,7 @@ async function dbSetSession(token: string, session: SessionRecord): Promise<void
   saveLocalDB(local);
 }
 
-async function dbDeleteSession(token: string): Promise<void> {
+export async function dbDeleteSession(token: string): Promise<void> {
   try {
     await firestoreDeleteDoc("sessions", token);
   } catch (error: any) {

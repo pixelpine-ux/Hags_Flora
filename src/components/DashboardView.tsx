@@ -31,6 +31,7 @@ interface DashboardViewProps {
   logs: StockLog[];
   onNavigate: (tab: string) => void;
   onQuickRestock: (productId: string, amount: number) => void;
+  onAddProductClick?: () => void;
 }
 
 export default function DashboardView({ 
@@ -39,7 +40,8 @@ export default function DashboardView({
   quotes, 
   logs, 
   onNavigate,
-  onQuickRestock 
+  onQuickRestock,
+  onAddProductClick
 }: DashboardViewProps) {
   const [restockAmount, setRestockAmount] = useState<Record<string, number>>({});
 
@@ -96,6 +98,13 @@ export default function DashboardView({
           </p>
         </div>
         <div className="mt-4 md:mt-0 flex gap-3 shrink-0">
+          <button 
+            id="quick-add-product"
+            onClick={onAddProductClick}
+            className="px-5 py-2.5 bg-white hover:bg-natural-light text-natural-dark rounded-full text-xs font-semibold transition flex items-center gap-2 cursor-pointer shadow-sm border border-natural-border"
+          >
+            Add Product <Plus className="h-3.5 w-3.5" />
+          </button>
           <button 
             id="quick-new-quote"
             onClick={() => onNavigate("quotations")}

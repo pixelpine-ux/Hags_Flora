@@ -1,14 +1,15 @@
-import { Request, Response } from "express";
-import { getDB, saveDB, syncDocToFirestore } from "../services/databaseService.js";
+import { Response } from "express";
+import { getUserDB, saveUserDB } from "../services/databaseService.js";
 import { Quote, StockLog } from "../../src/types.js";
+import { AuthenticatedRequest } from "../middleware/authMiddleware.js";
 
-export function getQuotes(req: Request, res: Response): void {
-  const db = getDB();
+export async function getQuotes(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const db = await getUserDB(req.userEmail!);
   res.json(db.quotes);
 }
 
-export function createQuote(req: Request, res: Response): void {
-  const db = getDB();
+export async function createQuote(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const db = await getUserDB(req.userEmail!);
   
   const year = new Date().getFullYear();
   const nextNum = String(db.quotes.length + 1).padStart(4, "0");
@@ -59,25 +60,12 @@ export function createQuote(req: Request, res: Response): void {
   }
 
   db.quotes.unshift(newQuote);
-  saveDB(db);
-  syncDocToFirestore("quotes", newQuote.id, newQuote);
-  
-  if (newQuote.status === "Accepted") {
-    newQuote.items.forEach(item => {
-      const product = db.products.find(p => p.id === item.productId || p.sku === item.sku);
-      if (product) {
-        syncDocToFirestore("products", product.id, product);
-        const logId = `log-${Date.now()}-${item.productId}`;
-        const log = db.stockLogs.find(l => l.id === logId);
-        if (log) syncDocToFirestore("stockLogs", log.id, log);
-      }
-    });
-  }
+  await saveUserDB(req.userEmail!, db);
   res.status(201).json(newQuote);
 }
 
-export function updateQuote(req: Request, res: Response): void {
-  const db = getDB();
+export async function updateQuote(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const db = await getUserDB(req.userEmail!);
   const index = db.quotes.findIndex(q => q.id === req.params.id);
   if (index === -1) {
     res.status(404).json({ error: "Quotation not found" });
@@ -144,29 +132,6 @@ export function updateQuote(req: Request, res: Response): void {
   }
 
   db.quotes[index] = updated;
-  saveDB(db);
-  syncDocToFirestore("quotes", updated.id, updated);
-  
-  if (updated.status === "Accepted" && original.status !== "Accepted") {
-    updated.items.forEach(item => {
-      const product = db.products.find(p => p.id === item.productId || p.sku === item.sku);
-      if (product) {
-        syncDocToFirestore("products", product.id, product);
-        const logId = `log-${Date.now()}-${item.productId}`;
-        const log = db.stockLogs.find(l => l.id === logId);
-        if (log) syncDocToFirestore("stockLogs", log.id, log);
-      }
-    });
-  } else if (original.status === "Accepted" && updated.status !== "Accepted") {
-    updated.items.forEach(item => {
-      const product = db.products.find(p => p.id === item.productId || p.sku === item.sku);
-      if (product) {
-        syncDocToFirestore("products", product.id, product);
-        const logId = `log-${Date.now()}-${item.productId}`;
-        const log = db.stockLogs.find(l => l.id === logId);
-        if (log) syncDocToFirestore("stockLogs", log.id, log);
-      }
-    });
-  }
+  await saveUserDB(req.userEmail!, db);
   res.json(updated);
 }

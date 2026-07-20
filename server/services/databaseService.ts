@@ -28,6 +28,15 @@ if (fs.existsSync(configPath)) {
   }
 }
 
+// Fallback to environment variables (useful for cloud deployments like Vercel/Cloud Run)
+if (!firebaseConfig && process.env.FIREBASE_API_KEY) {
+  firebaseConfig = {
+    projectId: process.env.FIREBASE_PROJECT_ID,
+    firestoreDatabaseId: process.env.FIREBASE_DATABASE_ID || "(default)",
+    apiKey: process.env.FIREBASE_API_KEY
+  };
+}
+
 // REST serialization/deserialization helpers
 function toFirestoreValue(val: any): any {
   if (val === null || val === undefined) {
@@ -259,6 +268,83 @@ export function saveDB(db: ERPDatabase) {
     fs.writeFileSync(DATA_FILE, JSON.stringify(db, null, 2));
   } catch (error) {
     console.error("Error writing local backup data file", error);
+  }
+}
+
+const SHARED_DB_KEY = "company_shared_ledger";
+const userCaches: Record<string, ERPDatabase> = {};
+
+function getUserFilePath(email: string): string {
+  // Use a single shared local database file to match the shared ledger behavior
+  return path.join(process.cwd(), "data_shared.json");
+}
+
+function loadUserDBLocal(email: string): ERPDatabase {
+  const filePath = getUserFilePath(email);
+  if (fs.existsSync(filePath)) {
+    try {
+      return JSON.parse(fs.readFileSync(filePath, "utf-8"));
+    } catch (err) {
+      console.error("Failed to read local shared database:", err);
+    }
+  }
+  return {
+    products: [],
+    clients: [],
+    suppliers: [],
+    quotes: [],
+    stockLogs: []
+  };
+}
+
+function saveUserDBLocal(email: string, db: ERPDatabase) {
+  const filePath = getUserFilePath(email);
+  try {
+    fs.writeFileSync(filePath, JSON.stringify(db, null, 2), "utf-8");
+  } catch (err) {
+    console.error("Failed to write local shared database:", err);
+  }
+}
+
+export async function getUserDB(email: string): Promise<ERPDatabase> {
+  const dbId = SHARED_DB_KEY;
+  
+  if (userCaches[dbId]) {
+    return userCaches[dbId];
+  }
+
+  try {
+    const data = await firestoreGetDoc("user_databases", dbId);
+    if (data) {
+      const db: ERPDatabase = {
+        products: data.products || [],
+        clients: data.clients || [],
+        suppliers: data.suppliers || [],
+        quotes: data.quotes || [],
+        stockLogs: data.stockLogs || []
+      };
+      userCaches[dbId] = db;
+      saveUserDBLocal(dbId, db);
+      return db;
+    }
+  } catch (err) {
+    console.warn(`Failed to fetch shared database from Firestore for ${dbId}, using local cache fallback:`, err);
+  }
+
+  const local = loadUserDBLocal(dbId);
+  userCaches[dbId] = local;
+  return local;
+}
+
+export async function saveUserDB(email: string, db: ERPDatabase): Promise<void> {
+  const dbId = SHARED_DB_KEY;
+  userCaches[dbId] = db;
+  saveUserDBLocal(dbId, db);
+
+  try {
+    await firestoreSetDoc("user_databases", dbId, db);
+  } catch (err) {
+    console.error(`Failed to sync shared database to Firestore for ${dbId}:`, err);
   }
 }
 

@@ -1,8 +1,9 @@
-import { Request, Response } from "express";
+import { Response } from "express";
 import { Type } from "@google/genai";
-import { getGemini, getDB } from "../services/databaseService.js";
+import { getGemini, getUserDB } from "../services/databaseService.js";
+import { AuthenticatedRequest } from "../middleware/authMiddleware.js";
 
-export async function assist(req: Request, res: Response): Promise<void> {
+export async function assist(req: AuthenticatedRequest, res: Response): Promise<void> {
   try {
     const { prompt, type } = req.body;
     if (!prompt) {
@@ -11,7 +12,7 @@ export async function assist(req: Request, res: Response): Promise<void> {
     }
 
     const ai = getGemini();
-    const db = getDB();
+    const db = await getUserDB(req.userEmail!);
 
     if (type === "quotation") {
       const productListStr = db.products.map(p => `- [SKU: ${p.sku}] ${p.name} (Unit price: ${p.price} ETB, Category: ${p.category})`).join("\n");

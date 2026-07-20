@@ -1,8 +1,9 @@
-import { Request, Response } from "express";
-import { getDB } from "../services/databaseService.js";
+import { Response } from "express";
+import { getUserDB } from "../services/databaseService.js";
+import { AuthenticatedRequest } from "../middleware/authMiddleware.js";
 
-export function getDashboardStats(req: Request, res: Response): void {
-  const db = getDB();
+export async function getDashboardStats(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const db = await getUserDB(req.userEmail!);
   const totalProducts = db.products.length;
   const lowStockItems = db.products.filter(p => p.quantity <= p.minStock).length;
   const totalQuotes = db.quotes.length;
