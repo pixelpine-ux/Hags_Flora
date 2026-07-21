@@ -24,6 +24,7 @@ interface CalendarReportsViewProps {
 export default function CalendarReportsView({ quotes, logs, products }: CalendarReportsViewProps) {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(new Date());
+  const [isMonthlyReportOpen, setIsMonthlyReportOpen] = useState(false);
 
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
@@ -162,6 +163,86 @@ export default function CalendarReportsView({ quotes, logs, products }: Calendar
 
   const selectedDayData = selectedDate ? getDayData(selectedDate) : { quotes: [], logs: [], acceptedValue: 0, pendingValue: 0, hasActivity: false };
 
+  const getSelectedDaySoldItems = () => {
+    if (!selectedDate) return [];
+    const dayAcceptedQuotes = quotes.filter(q => 
+      isSameDay(new Date(q.date), selectedDate) && q.status === "Accepted"
+    );
+    const itemsMap: Record<string, { productName: string; sku: string; quantity: number; unitPrice: number; total: number }> = {};
+    dayAcceptedQuotes.forEach(q => {
+      q.items.forEach(item => {
+        const key = item.productId || item.sku || item.productName;
+        if (!itemsMap[key]) {
+          itemsMap[key] = {
+            productName: item.productName,
+            sku: item.sku || "",
+            quantity: 0,
+            unitPrice: item.unitPrice,
+            total: 0
+          };
+        }
+        itemsMap[key].quantity += item.quantity;
+        itemsMap[key].total += item.totalPrice;
+      });
+    });
+    return Object.values(itemsMap);
+  };
+
+  const currentMonthQuotes = quotes.filter(q => {
+    const qDate = new Date(q.date);
+    return qDate.getFullYear() === year && qDate.getMonth() === month;
+  });
+
+  const acceptedMonthQuotes = currentMonthQuotes.filter(q => q.status === "Accepted");
+
+  const getMonthlyItemsSold = () => {
+    const itemsMap: Record<string, { 
+      productId: string; 
+      productName: string; 
+      sku: string; 
+      quantity: number; 
+      revenue: number; 
+      avgPrice: number;
+      cost: number;
+      profit: number;
+    }> = {};
+
+    acceptedMonthQuotes.forEach(q => {
+      q.items.forEach(item => {
+        const key = item.productId || item.sku || item.productName;
+        const matchingProduct = products.find(p => p.id === item.productId || p.sku === item.sku);
+        const itemCost = matchingProduct ? matchingProduct.cost : 0;
+
+        if (!itemsMap[key]) {
+          itemsMap[key] = {
+            productId: item.productId,
+            productName: item.productName,
+            sku: item.sku || "",
+            quantity: 0,
+            revenue: 0,
+            avgPrice: item.unitPrice,
+            cost: itemCost,
+            profit: 0
+          };
+        }
+        itemsMap[key].quantity += item.quantity;
+        itemsMap[key].revenue += item.totalPrice;
+        itemsMap[key].avgPrice = item.unitPrice; // Use latest or average
+        itemsMap[key].profit = itemsMap[key].revenue - (itemsMap[key].quantity * itemsMap[key].cost);
+      });
+    });
+
+    return Object.values(itemsMap);
+  };
+
+  const monthlyItemsSold = getMonthlyItemsSold();
+  const totalMonthlyRevenue = acceptedMonthQuotes.reduce((sum, q) => sum + q.total, 0);
+  const totalMonthlyTax = acceptedMonthQuotes.reduce((sum, q) => sum + q.taxAmount, 0);
+  const totalMonthlySubtotal = acceptedMonthQuotes.reduce((sum, q) => sum + q.subtotal, 0);
+  const totalMonthlyCost = monthlyItemsSold.reduce((sum, item) => sum + (item.quantity * item.cost), 0);
+  const totalMonthlyProfit = totalMonthlyRevenue - totalMonthlyCost;
+  const totalMonthlyUnitsSold = monthlyItemsSold.reduce((sum, item) => sum + item.quantity, 0);
+
   return (
     <div id="calendar-reports-root" className="space-y-8 animate-in fade-in duration-200">
       
@@ -173,6 +254,12 @@ export default function CalendarReportsView({ quotes, logs, products }: Calendar
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            onClick={() => setIsMonthlyReportOpen(true)}
+            className="px-4 py-2 bg-natural-primary hover:bg-natural-hover text-white text-xs font-semibold rounded-full cursor-pointer transition-colors flex items-center gap-1.5"
+          >
+            <Printer className="h-3.5 w-3.5" /> Monthly Sales Ledger
+          </button>
           <button
             onClick={handleToday}
             className="px-4 py-2 bg-white border border-natural-border hover:bg-natural-light text-natural-dark text-xs font-semibold rounded-full cursor-pointer transition-colors"
@@ -414,6 +501,37 @@ export default function CalendarReportsView({ quotes, logs, products }: Calendar
                 </div>
               </div>
 
+              {/* Daily Sales / Products Sold Section */}
+              <div className="space-y-3">
+                <h4 className="text-[10px] uppercase font-bold tracking-wider text-natural-muted flex items-center gap-1.5">
+                  <TrendingUp className="h-3.5 w-3.5 text-natural-accent shrink-0" />
+                  Realized Items Sold ({getSelectedDaySoldItems().length})
+                </h4>
+
+                <div className="space-y-2">
+                  {getSelectedDaySoldItems().map((item, idx) => (
+                    <div key={idx} className="p-3 bg-natural-light/30 border border-natural-border-light rounded-2xl text-xs flex justify-between items-center hover:bg-natural-light/50 transition-colors">
+                      <div>
+                        <p className="font-serif font-bold text-natural-dark">{item.productName}</p>
+                        <span className="text-[10px] text-natural-muted font-mono block mt-0.5">
+                          SKU: {item.sku || "—"} • {item.quantity} units @ {formatCurrency(item.unitPrice)}
+                        </span>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <strong className="text-natural-accent font-mono font-extrabold">{formatCurrency(item.total)}</strong>
+                        <span className="block text-[8px] text-natural-muted uppercase font-bold tracking-wide mt-0.5">Revenue</span>
+                      </div>
+                    </div>
+                  ))}
+
+                  {getSelectedDaySoldItems().length === 0 && (
+                    <p className="text-[11px] text-natural-muted italic font-serif p-4 bg-natural-light/20 border border-dashed border-natural-border-light rounded-2xl text-center">
+                      No products officially sold/accepted on this day.
+                    </p>
+                  )}
+                </div>
+              </div>
+
               {/* Logs Section */}
               <div className="space-y-3">
                 <h4 className="text-[10px] uppercase font-bold tracking-wider text-natural-muted flex items-center gap-1.5">
@@ -470,6 +588,197 @@ export default function CalendarReportsView({ quotes, logs, products }: Calendar
         </div>
 
       </div>
+
+      {/* Corporate Print Preview: Monthly Sales & Revenue Ledger */}
+      {isMonthlyReportOpen && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-[32px] w-full max-w-4xl overflow-hidden shadow-2xl border border-natural-border animate-in fade-in zoom-in-95 duration-150 my-8">
+            
+            {/* Action Bar */}
+            <div className="p-4 bg-natural-primary text-white flex items-center justify-between print:hidden shrink-0">
+              <span className="text-[10px] font-bold font-mono text-natural-sand tracking-widest uppercase">
+                Official Monthly Sales Ledger Preview
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => window.print()}
+                  className="px-4 py-2 bg-natural-accent hover:opacity-90 text-white rounded-full text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shadow-sm"
+                >
+                  <Printer className="h-3.5 w-3.5" /> Print / PDF Export
+                </button>
+                <button 
+                  onClick={() => setIsMonthlyReportOpen(false)} 
+                  className="text-natural-sand hover:text-white cursor-pointer p-1.5 hover:bg-natural-hover rounded-xl transition-colors"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Print Area */}
+            <div id="print-area" className="p-10 space-y-8 bg-white text-natural-dark font-sans print:p-0">
+              
+              {/* Header block */}
+              <div className="flex justify-between items-start border-b border-natural-border-light pb-6">
+                <div>
+                  <h1 className="text-2xl font-serif italic text-natural-primary tracking-tight">Hags Flora</h1>
+                  <p className="text-[9px] text-natural-muted font-bold tracking-[0.2em] uppercase mt-1">Hotel Amenities & Hospitality Supplies PLC</p>
+                  
+                  <div className="text-[10px] text-natural-muted space-y-0.5 mt-4 leading-relaxed">
+                    <p>Bole Sub City, Woreda 03, Addis Ababa, Ethiopia</p>
+                    <p>Phone: +251-11-661-0011 | Email: sales@hagsflora.com</p>
+                    <p>TIN: 1000760922570</p>
+                  </div>
+                </div>
+
+                <div className="text-right">
+                  <span className="text-2xl font-serif tracking-widest uppercase text-natural-muted italic">SALES LEDGER</span>
+                  <div className="text-[11px] text-natural-muted space-y-1 mt-4">
+                    <p>Period: <strong>{monthNames[month]} {year}</strong></p>
+                    <p>Generated: <strong>{new Date().toLocaleString()}</strong></p>
+                    <p>Document: <strong>HF-SL-{year}-{String(month + 1).padStart(2, '0')}</strong></p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Summary Stats Cards */}
+              <div className="grid grid-cols-4 gap-4 text-xs">
+                <div className="bg-natural-light p-4 rounded-2xl border border-natural-border-light text-center">
+                  <span className="text-[9px] font-bold text-natural-muted uppercase tracking-wider block">Gross Sales Revenue</span>
+                  <p className="font-mono text-lg font-bold text-natural-accent mt-1">{formatCurrency(totalMonthlyRevenue)}</p>
+                </div>
+                <div className="bg-natural-light p-4 rounded-2xl border border-natural-border-light text-center">
+                  <span className="text-[9px] font-bold text-natural-muted uppercase tracking-wider block">Sales VAT (Collected)</span>
+                  <p className="font-mono text-lg font-bold text-natural-primary mt-1">{formatCurrency(totalMonthlyTax)}</p>
+                </div>
+                <div className="bg-natural-light p-4 rounded-2xl border border-natural-border-light text-center">
+                  <span className="text-[9px] font-bold text-natural-muted uppercase tracking-wider block">Total Items Sold</span>
+                  <p className="font-mono text-lg font-bold text-natural-primary mt-1">
+                    {totalMonthlyUnitsSold} <span className="text-[10px] font-sans font-medium text-natural-muted">units</span>
+                  </p>
+                </div>
+                <div className="bg-natural-light p-4 rounded-2xl border border-natural-border-light text-center">
+                  <span className="text-[9px] font-bold text-natural-muted uppercase tracking-wider block">Realized Gross Margin</span>
+                  <p className={`font-mono text-lg font-bold mt-1 ${totalMonthlyProfit >= 0 ? "text-emerald-600" : "text-red-600"}`}>
+                    {formatCurrency(totalMonthlyProfit)}
+                  </p>
+                </div>
+              </div>
+
+              {/* Section 1: Realized Product Sales Breakdown */}
+              <div className="space-y-3">
+                <div className="border-b border-natural-border-light pb-2">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-natural-primary flex items-center gap-1.5">
+                    <TrendingUp className="h-4 w-4 text-natural-accent shrink-0" />
+                    1. Realized Product Sales Breakdown (Accepted Quotes)
+                  </h3>
+                </div>
+                <table className="w-full text-left text-[11px] border-collapse">
+                  <thead>
+                    <tr className="bg-natural-primary text-white text-[9px] font-bold uppercase tracking-wider">
+                      <th className="p-2.5 pl-4 rounded-l-xl">SKU</th>
+                      <th className="p-2.5">Product Name</th>
+                      <th className="p-2.5 text-center">Units Sold</th>
+                      <th className="p-2.5 text-right">Unit Cost</th>
+                      <th className="p-2.5 text-right">Avg Unit Price</th>
+                      <th className="p-2.5 text-right">Total Revenue</th>
+                      <th className="p-2.5 text-right pr-4 rounded-r-xl">Est. Margin</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-natural-border-light">
+                    {monthlyItemsSold.map((item, idx) => (
+                      <tr key={idx} className="hover:bg-natural-light/20">
+                        <td className="p-2.5 pl-4 font-mono font-bold text-natural-muted">{item.sku || "—"}</td>
+                        <td className="p-2.5 font-serif font-medium text-natural-dark">{item.productName}</td>
+                        <td className="p-2.5 text-center font-mono font-bold">{item.quantity}</td>
+                        <td className="p-2.5 text-right font-mono text-natural-muted">{formatCurrency(item.cost)}</td>
+                        <td className="p-2.5 text-right font-mono text-natural-muted">{formatCurrency(item.avgPrice)}</td>
+                        <td className="p-2.5 text-right font-mono font-bold text-natural-dark">{formatCurrency(item.revenue)}</td>
+                        <td className={`p-2.5 text-right pr-4 font-mono font-bold ${item.profit >= 0 ? "text-emerald-600" : "text-red-600"}`}>
+                          {formatCurrency(item.profit)}
+                        </td>
+                      </tr>
+                    ))}
+                    {monthlyItemsSold.length === 0 && (
+                      <tr>
+                        <td colSpan={7} className="p-6 text-center text-natural-muted italic font-serif">
+                          No corporate products officially sold this month.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Section 2: Chronological Quotations Sales Ledger */}
+              <div className="space-y-3">
+                <div className="border-b border-natural-border-light pb-2">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-natural-primary flex items-center gap-1.5">
+                    <FileText className="h-4 w-4 text-natural-accent shrink-0" />
+                    2. Chronological Sales Transaction Registry
+                  </h3>
+                </div>
+                <table className="w-full text-left text-[11px] border-collapse">
+                  <thead>
+                    <tr className="bg-natural-primary text-white text-[9px] font-bold uppercase tracking-wider">
+                      <th className="p-2.5 pl-4 rounded-l-xl">Date</th>
+                      <th className="p-2.5">Client Name</th>
+                      <th className="p-2.5 font-mono">Invoice / Quote #</th>
+                      <th className="p-2.5 text-right">Subtotal</th>
+                      <th className="p-2.5 text-right">VAT (15%)</th>
+                      <th className="p-2.5 text-right pr-4 rounded-r-xl">Grand Total</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-natural-border-light">
+                    {acceptedMonthQuotes.map((q, idx) => (
+                      <tr key={idx} className="hover:bg-natural-light/20">
+                        <td className="p-2.5 pl-4 text-natural-muted">{new Date(q.date).toLocaleDateString()}</td>
+                        <td className="p-2.5 font-serif font-medium text-natural-dark">{q.clientName}</td>
+                        <td className="p-2.5 font-mono font-bold text-natural-accent">{q.quoteNumber}</td>
+                        <td className="p-2.5 text-right font-mono text-natural-muted">{formatCurrency(q.subtotal)}</td>
+                        <td className="p-2.5 text-right font-mono text-natural-muted">{formatCurrency(q.taxAmount)}</td>
+                        <td className="p-2.5 text-right pr-4 font-mono font-bold text-natural-dark">{formatCurrency(q.total)}</td>
+                      </tr>
+                    ))}
+                    {acceptedMonthQuotes.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="p-6 text-center text-natural-muted italic font-serif">
+                          No accepted transaction invoices processed this month.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Signatures */}
+              <div className="grid grid-cols-2 gap-12 pt-16 border-t border-natural-border-light text-xs">
+                <div className="text-center space-y-4">
+                  <div className="border-b border-natural-border w-48 mx-auto h-8"></div>
+                  <span className="text-[9px] font-bold text-natural-muted uppercase tracking-wider">ERP Auditor / Officer</span>
+                </div>
+                <div className="text-center space-y-4">
+                  <div className="border-b border-natural-border w-48 mx-auto h-8"></div>
+                  <span className="text-[9px] font-bold text-natural-muted uppercase tracking-wider">Sales Director & Stamp</span>
+                </div>
+              </div>
+
+            </div>
+
+            {/* Footer */}
+            <div className="p-4 bg-natural-light/50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 text-center text-[10px] text-natural-muted border-t border-natural-border-light print:hidden shrink-0">
+              <span>Monthly Sales and Revenue Ledger generated securely. Financial data in Ethiopian Birr (ETB).</span>
+              <button
+                onClick={() => setIsMonthlyReportOpen(false)}
+                className="px-5 py-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-full text-xs font-semibold transition cursor-pointer"
+              >
+                Close / Return to Activity Ledger
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
 
     </div>
   );
