@@ -13,7 +13,6 @@ import {
   RotateCcw,
   Printer
 } from "lucide-react";
-import { apiPath } from "../../api";
 import { Product, ProductUnit, Supplier } from "../../types";
 
 interface InventoryManagerProps {
@@ -206,7 +205,7 @@ export default function InventoryManager({
     setAiError("");
     try {
       const token = localStorage.getItem("hags_flora_session_token");
-      const response = await fetch(apiPath("/api/gemini/assist"), {
+      const response = await fetch("/api/gemini/assist", {
         method: "POST",
         headers: { 
           "Content-Type": "application/json",
@@ -469,11 +468,11 @@ export default function InventoryManager({
       {/* 1. Modal Dialog: Add / Register New Product */}
       {/* ======================================================== */}
       {isAddOpen && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-[32px] w-full max-w-2xl overflow-hidden shadow-2xl border border-natural-border animate-in fade-in zoom-in-95 duration-150">
-            <div className="p-6 border-b border-natural-border flex items-center justify-between bg-natural-primary text-white">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-2 sm:p-4">
+          <div className="bg-white rounded-[24px] sm:rounded-[32px] w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-natural-border animate-in fade-in zoom-in-95 duration-150">
+            <div className="p-4 sm:p-6 border-b border-natural-border flex items-center justify-between bg-natural-primary text-white shrink-0">
               <div className="space-y-1">
-                <h3 className="font-serif text-lg text-natural-sand">Register New Product SKU</h3>
+                <h3 className="font-serif text-base sm:text-lg text-natural-sand">Register New Product SKU</h3>
                 <p className="text-[10px] text-natural-muted uppercase tracking-wider">Introduce new line of hotel towels, amenities or supplies.</p>
               </div>
               <button onClick={() => setIsAddOpen(false)} className="text-natural-sand hover:text-white cursor-pointer p-1.5 rounded-xl hover:bg-natural-hover">
@@ -481,7 +480,7 @@ export default function InventoryManager({
               </button>
             </div>
 
-            <form onSubmit={submitAdd} className="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
+            <form onSubmit={submitAdd} className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[10px] font-bold text-natural-muted uppercase tracking-wider mb-1">SKU Reference (Unique)</label>
@@ -661,11 +660,11 @@ export default function InventoryManager({
       {/* 2. Modal Dialog: Edit Product SKU */}
       {/* ======================================================== */}
       {isEditOpen && activeProduct && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-[32px] w-full max-w-2xl overflow-hidden shadow-2xl border border-natural-border animate-in fade-in zoom-in-95 duration-150">
-            <div className="p-6 border-b border-natural-border flex items-center justify-between bg-natural-primary text-white">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-2 sm:p-4">
+          <div className="bg-white rounded-[24px] sm:rounded-[32px] w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-natural-border animate-in fade-in zoom-in-95 duration-150">
+            <div className="p-4 sm:p-6 border-b border-natural-border flex items-center justify-between bg-natural-primary text-white shrink-0">
               <div className="space-y-1">
-                <h3 className="font-serif text-lg text-natural-sand">Edit Product: {activeProduct.sku}</h3>
+                <h3 className="font-serif text-base sm:text-lg text-natural-sand">Edit Product: {activeProduct.sku}</h3>
                 <p className="text-[10px] text-natural-muted uppercase tracking-wider">Update specifications or pricing margins.</p>
               </div>
               <button onClick={() => setIsEditOpen(false)} className="text-natural-sand hover:text-white cursor-pointer p-1.5 rounded-xl hover:bg-natural-hover">
@@ -673,7 +672,7 @@ export default function InventoryManager({
               </button>
             </div>
 
-            <form onSubmit={submitEdit} className="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
+            <form onSubmit={submitEdit} className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[10px] font-bold text-natural-muted uppercase tracking-wider mb-1">SKU Reference</label>

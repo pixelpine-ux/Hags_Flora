@@ -1,4 +1,4 @@
-import React, { useState, useEffect, lazy, Suspense } from "react";
+import React, { useState, useEffect } from "react";
 import { 
   Building2, 
   User, 
@@ -10,14 +10,13 @@ import {
   Menu
 } from "lucide-react";
 import Sidebar from "./components/Sidebar";
-import { apiPath } from "./api";
-const DashboardView = lazy(() => import("./components/DashboardView"));
-const InventoryManager = lazy(() => import("./modules/inventory/InventoryManager"));
-const QuotationManager = lazy(() => import("./modules/quotation/QuotationManager"));
-const ClientsView = lazy(() => import("./components/ClientsView"));
-const SuppliersView = lazy(() => import("./components/SuppliersView"));
-const StockLogsView = lazy(() => import("./components/StockLogsView"));
-const CalendarReportsView = lazy(() => import("./components/CalendarReportsView"));
+import DashboardView from "./components/DashboardView";
+import InventoryManager from "./modules/inventory/InventoryManager";
+import QuotationManager from "./modules/quotation/QuotationManager";
+import ClientsView from "./components/ClientsView";
+import SuppliersView from "./components/SuppliersView";
+import StockLogsView from "./components/StockLogsView";
+import CalendarReportsView from "./components/CalendarReportsView";
 import PasscodeGate from "./components/PasscodeGate";
 
 import { 
@@ -105,7 +104,7 @@ export default function App() {
       }
 
       try {
-        const res = await fetch(apiPath("/api/auth/verify"), {
+        const res = await fetch("/api/auth/verify", {
           method: "POST",
           headers: { 
             "Content-Type": "application/json",
@@ -153,12 +152,12 @@ export default function App() {
 
     try {
       const [pRes, cRes, sRes, qRes, lRes, statRes] = await Promise.all([
-        fetch(apiPath("/api/products"), { headers }),
-        fetch(apiPath("/api/clients"), { headers }),
-        fetch(apiPath("/api/suppliers"), { headers }),
-        fetch(apiPath("/api/quotes"), { headers }),
-        fetch(apiPath("/api/stock-logs"), { headers }),
-        fetch(apiPath("/api/dashboard-stats"), { headers })
+        fetch("/api/products", { headers }),
+        fetch("/api/clients", { headers }),
+        fetch("/api/suppliers", { headers }),
+        fetch("/api/quotes", { headers }),
+        fetch("/api/stock-logs", { headers }),
+        fetch("/api/dashboard-stats", { headers })
       ]);
 
       if (!pRes.ok || !cRes.ok || !sRes.ok || !qRes.ok || !lRes.ok || !statRes.ok) {
@@ -196,7 +195,7 @@ export default function App() {
   const syncStats = async () => {
     const token = localStorage.getItem("hags_flora_session_token");
     try {
-      const res = await fetch(apiPath("/api/dashboard-stats"), {
+      const res = await fetch("/api/dashboard-stats", {
         headers: {
           "Authorization": `Bearer ${token || ""}`
         }
@@ -217,7 +216,7 @@ export default function App() {
   const handleAddProduct = async (prod: Omit<Product, "id" | "createdAt">) => {
     const token = localStorage.getItem("hags_flora_session_token");
     try {
-      const res = await fetch(apiPath("/api/products"), {
+      const res = await fetch("/api/products", {
         method: "POST",
         headers: { 
           "Content-Type": "application/json",
@@ -236,7 +235,7 @@ export default function App() {
   const handleUpdateProduct = async (id: string, prod: Partial<Product>) => {
     const token = localStorage.getItem("hags_flora_session_token");
     try {
-      const res = await fetch(apiPath(`/api/products/${id}`), {
+      const res = await fetch(`/api/products/${id}`, {
         method: "PUT",
         headers: { 
           "Content-Type": "application/json",
@@ -255,7 +254,7 @@ export default function App() {
   const handleDeleteProduct = async (id: string) => {
     const token = localStorage.getItem("hags_flora_session_token");
     try {
-      const res = await fetch(apiPath(`/api/products/${id}`), {
+      const res = await fetch(`/api/products/${id}`, {
         method: "DELETE",
         headers: {
           "Authorization": `Bearer ${token || ""}`
@@ -272,7 +271,7 @@ export default function App() {
   const handleAdjustStock = async (productId: string, change: number, reason: string) => {
     const token = localStorage.getItem("hags_flora_session_token");
     try {
-      const res = await fetch(apiPath("/api/products/stock-adjust"), {
+      const res = await fetch("/api/products/stock-adjust", {
         method: "POST",
         headers: { 
           "Content-Type": "application/json",
@@ -294,7 +293,7 @@ export default function App() {
   const handleAddQuote = async (quote: Omit<Quote, "id" | "quoteNumber">) => {
     const token = localStorage.getItem("hags_flora_session_token");
     try {
-      const res = await fetch(apiPath("/api/quotes"), {
+      const res = await fetch("/api/quotes", {
         method: "POST",
         headers: { 
           "Content-Type": "application/json",
@@ -316,7 +315,7 @@ export default function App() {
   const handleUpdateQuote = async (id: string, quote: Partial<Quote>) => {
     const token = localStorage.getItem("hags_flora_session_token");
     try {
-      const res = await fetch(apiPath(`/api/quotes/${id}`), {
+      const res = await fetch(`/api/quotes/${id}`, {
         method: "PUT",
         headers: { 
           "Content-Type": "application/json",
@@ -338,7 +337,7 @@ export default function App() {
   const handleAddClient = async (client: Omit<Client, "id">) => {
     const token = localStorage.getItem("hags_flora_session_token");
     try {
-      const res = await fetch(apiPath("/api/clients"), {
+      const res = await fetch("/api/clients", {
         method: "POST",
         headers: { 
           "Content-Type": "application/json",
@@ -357,7 +356,7 @@ export default function App() {
   const handleAddSupplier = async (supplier: Omit<Supplier, "id">) => {
     const token = localStorage.getItem("hags_flora_session_token");
     try {
-      const res = await fetch(apiPath("/api/suppliers"), {
+      const res = await fetch("/api/suppliers", {
         method: "POST",
         headers: { 
           "Content-Type": "application/json",
@@ -502,7 +501,7 @@ export default function App() {
     const token = localStorage.getItem("hags_flora_session_token");
     if (token) {
       try {
-        await fetch(apiPath("/api/auth/logout"), {
+        await fetch("/api/auth/logout", {
           method: "POST",
           headers: { 
             "Content-Type": "application/json",
@@ -542,19 +541,19 @@ export default function App() {
       <div id="main-content-layout" className="flex-1 flex flex-col h-screen overflow-hidden">
         
         {/* Header Bar */}
-        <header id="main-header" className="h-20 bg-white/60 backdrop-blur-sm border-b border-natural-border flex items-center justify-between px-4 sm:px-8 shrink-0">
-          <div className="flex items-center gap-3 sm:gap-4">
+        <header id="main-header" className="h-16 sm:h-20 bg-white/60 backdrop-blur-sm border-b border-natural-border flex items-center justify-between px-3 sm:px-8 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-4">
             {/* Mobile Sidebar Hamburger Toggle */}
             <button
               onClick={() => setIsMobileSidebarOpen(true)}
-              className="lg:hidden p-2 hover:bg-natural-light text-natural-muted hover:text-natural-accent rounded-xl transition cursor-pointer"
+              className="lg:hidden p-1.5 sm:p-2 hover:bg-natural-light text-natural-muted hover:text-natural-accent rounded-xl transition cursor-pointer"
               title="Open Menu"
             >
               <Menu className="h-5 w-5" />
             </button>
-            <div className="flex items-center gap-2">
-              <Building2 className="h-5 w-5 text-natural-accent shrink-0" />
-              <h1 className="text-base sm:text-lg font-serif text-natural-dark tracking-tight">
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <Building2 className="h-4 w-4 sm:h-5 sm:w-5 text-natural-accent shrink-0" />
+              <h1 className="text-sm sm:text-lg font-serif text-natural-dark tracking-tight">
                 Hags Flora ERP
               </h1>
             </div>
@@ -564,7 +563,7 @@ export default function App() {
             </span>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 sm:gap-4">
             {/* Sync trigger */}
             <button 
               id="refresh-sync-btn"
@@ -592,74 +591,81 @@ export default function App() {
 
               {/* Notification Popover Dropdown */}
               {isNotificationsOpen && (
-                <div 
-                  id="notifications-popover"
-                  className="absolute right-0 mt-3 w-80 bg-white border border-natural-border rounded-2xl shadow-xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-3 duration-200"
-                >
-                  <div className="p-4 bg-natural-light/70 border-b border-natural-border flex items-center justify-between">
-                    <span className="text-xs font-bold text-natural-dark uppercase tracking-wider">System Alerts</span>
-                    <span className="text-[10px] bg-natural-accent/15 text-natural-accent px-2 py-0.5 rounded-full font-bold">
-                      {systemNotifications.length} Active
-                    </span>
-                  </div>
+                <>
+                  {/* Fixed Backdrop for touch dismissal outside popover */}
+                  <div 
+                    className="fixed inset-0 z-40 bg-black/10 sm:bg-transparent" 
+                    onClick={() => setIsNotificationsOpen(false)} 
+                  />
+                  <div 
+                    id="notifications-popover"
+                    className="fixed sm:absolute top-16 sm:top-auto right-3 sm:right-0 mt-0 sm:mt-3 w-[calc(100vw-1.5rem)] sm:w-80 max-w-sm bg-white border border-natural-border rounded-2xl shadow-2xl sm:shadow-xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-3 duration-200"
+                  >
+                    <div className="p-3.5 sm:p-4 bg-natural-light/70 border-b border-natural-border flex items-center justify-between">
+                      <span className="text-xs font-bold text-natural-dark uppercase tracking-wider">System Alerts</span>
+                      <span className="text-[10px] bg-natural-accent/15 text-natural-accent px-2 py-0.5 rounded-full font-bold">
+                        {systemNotifications.length} Active
+                      </span>
+                    </div>
 
-                  <div className="max-h-72 overflow-y-auto divide-y divide-natural-border-light">
-                    {systemNotifications.length > 0 ? (
-                      systemNotifications.map(item => {
-                        let iconBg = "bg-amber-50 text-amber-600 border-amber-100";
-                        if (item.type === "success") iconBg = "bg-emerald-50 text-emerald-600 border-emerald-100";
-                        if (item.type === "info") iconBg = "bg-blue-50 text-blue-600 border-blue-100";
+                    <div className="max-h-72 overflow-y-auto divide-y divide-natural-border-light">
+                      {systemNotifications.length > 0 ? (
+                        systemNotifications.map(item => {
+                          let iconBg = "bg-amber-50 text-amber-600 border-amber-100";
+                          if (item.type === "success") iconBg = "bg-emerald-50 text-emerald-600 border-emerald-100";
+                          if (item.type === "info") iconBg = "bg-blue-50 text-blue-600 border-blue-100";
 
-                        return (
-                          <div key={item.id} className="p-3.5 hover:bg-natural-light/35 transition flex items-start gap-3 relative group text-left">
-                            <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border text-[10px] ${iconBg}`}>
-                              {item.type === "warning" ? "⚠️" : item.type === "success" ? "✓" : "ℹ"}
-                            </span>
-                            <div className="flex-1 min-w-0 pr-4">
-                              <h5 className="text-[11px] font-bold text-natural-dark leading-tight">{item.title}</h5>
-                              <p className="text-[10px] text-natural-muted mt-0.5 leading-relaxed">{item.message}</p>
-                              <span className="text-[9px] text-natural-accent/80 font-semibold block mt-1 font-mono uppercase tracking-tight">{item.timestamp}</span>
+                          return (
+                            <div key={item.id} className="p-3.5 hover:bg-natural-light/35 transition flex items-start gap-3 relative group text-left">
+                              <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border text-[10px] ${iconBg}`}>
+                                {item.type === "warning" ? "⚠️" : item.type === "success" ? "✓" : "ℹ"}
+                              </span>
+                              <div className="flex-1 min-w-0 pr-6">
+                                <h5 className="text-[11px] font-bold text-natural-dark leading-tight">{item.title}</h5>
+                                <p className="text-[10px] text-natural-muted mt-0.5 leading-relaxed">{item.message}</p>
+                                <span className="text-[9px] text-natural-accent/80 font-semibold block mt-1 font-mono uppercase tracking-tight">{item.timestamp}</span>
+                              </div>
+                              
+                              {/* Dismiss button */}
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setDismissedNotifications(prev => [...prev, item.id]);
+                                }}
+                                className="absolute top-3 right-2.5 text-natural-muted hover:text-red-500 hover:bg-red-50 p-1.5 rounded-md transition opacity-100 sm:opacity-0 sm:group-hover:opacity-100 cursor-pointer"
+                                title="Dismiss Alert"
+                              >
+                                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"/>
+                                </svg>
+                              </button>
                             </div>
-                            
-                            {/* Dismiss button */}
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setDismissedNotifications(prev => [...prev, item.id]);
-                              }}
-                              className="absolute top-3 right-3 text-natural-muted hover:text-red-500 hover:bg-red-50 p-1 rounded-md transition opacity-0 group-hover:opacity-100 cursor-pointer"
-                              title="Dismiss Alert"
-                            >
-                              <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"/>
-                              </svg>
-                            </button>
-                          </div>
-                        );
-                      })
-                    ) : (
-                      <div className="p-8 text-center text-natural-muted font-serif italic text-xs">
-                        All clear! No current pending system alerts.
+                          );
+                        })
+                      ) : (
+                        <div className="p-8 text-center text-natural-muted font-serif italic text-xs">
+                          All clear! No current pending system alerts.
+                        </div>
+                      )}
+                    </div>
+
+                    {systemNotifications.length > 0 && (
+                      <div className="bg-natural-light/40 p-2.5 border-t border-natural-border text-center">
+                        <button 
+                          onClick={() => {
+                            setDismissedNotifications(prev => [
+                              ...prev, 
+                              ...systemNotifications.map(n => n.id)
+                            ]);
+                          }}
+                          className="text-[10px] text-natural-accent hover:underline font-bold tracking-wider uppercase cursor-pointer"
+                        >
+                          Clear All Notifications
+                        </button>
                       </div>
                     )}
                   </div>
-
-                  {systemNotifications.length > 0 && (
-                    <div className="bg-natural-light/40 p-2.5 border-t border-natural-border text-center">
-                      <button 
-                        onClick={() => {
-                          setDismissedNotifications(prev => [
-                            ...prev, 
-                            ...systemNotifications.map(n => n.id)
-                          ]);
-                        }}
-                        className="text-[10px] text-natural-accent hover:underline font-bold tracking-wider uppercase cursor-pointer"
-                      >
-                        Clear All Notifications
-                      </button>
-                    </div>
-                  )}
-                </div>
+                </>
               )}
             </div>
 
@@ -708,7 +714,7 @@ export default function App() {
         </header>
 
         {/* Content View Area */}
-        <main id="main-view-stage" className="flex-1 overflow-y-auto p-8">
+        <main id="main-view-stage" className="flex-1 overflow-y-auto p-3 sm:p-6 lg:p-8">
           
           {loading && products.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center gap-3">
@@ -892,11 +898,11 @@ export default function App() {
                           const token = localStorage.getItem("hags_flora_session_token");
                           if (token) {
                             try {
-                              await fetch(apiPath("/api/auth/delete-profile"), {
+                              await fetch("/api/auth/delete-profile", {
                                 method: "POST",
-                                headers: {
+                                headers: { 
                                   "Content-Type": "application/json",
-                                  Authorization: `Bearer ${token}`
+                                  "Authorization": `Bearer ${token}`
                                 }
                               });
                             } catch (err) {

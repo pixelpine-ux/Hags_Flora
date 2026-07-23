@@ -1,4 +1,4 @@
-import React, { useState, lazy, Suspense } from "react";
+import React, { useState } from "react";
 import { 
   TrendingUp, 
   AlertTriangle, 
@@ -10,7 +10,18 @@ import {
   ChevronRight,
   Plus
 } from "lucide-react";
-const DashboardCharts = lazy(() => import("./DashboardCharts"));
+import { 
+  BarChart, 
+  Bar, 
+  XAxis, 
+  YAxis, 
+  CartesianGrid, 
+  Tooltip, 
+  ResponsiveContainer, 
+  Cell,
+  PieChart,
+  Pie
+} from "recharts";
 import { Product, Quote, StockLog, DashboardStats } from "../types";
 
 interface DashboardViewProps {
@@ -37,11 +48,28 @@ export default function DashboardView({
   // 1. Identify low stock items
   const lowStockItems = products.filter(p => p.quantity <= p.minStock);
 
-  // 2. Format chart and distribution data is now handled in DashboardCharts.
+  // 2. Format Chart Data for Recharts (Status analysis)
   const statusValues = quotes.reduce((acc, q) => {
     acc[q.status] = (acc[q.status] || 0) + q.total;
     return acc;
   }, {} as Record<string, number>);
+
+  const chartData = [
+    { name: "Draft", value: statusValues["Draft"] || 0, color: "#A5A58D" },
+    { name: "Sent", value: statusValues["Sent"] || 0, color: "#8B8B7A" },
+    { name: "Accepted", value: statusValues["Accepted"] || 0, color: "#6B705C" },
+    { name: "Declined", value: statusValues["Declined"] || 0, color: "#D4D3C9" },
+  ];
+
+  // 3. Category distribution data
+  const categoryData = Object.entries(
+    products.reduce((acc, p) => {
+      acc[p.category] = (acc[p.category] || 0) + p.quantity;
+      return acc;
+    }, {} as Record<string, number>)
+  ).map(([name, value]) => ({ name, value }));
+
+  const COLORS = ["#2C3327", "#C6A15B", "#C06C5F", "#7FA074", "#587E8D", "#7C6885"];
 
   const formatCurrency = (val: number) => {
     return new Intl.NumberFormat("en-US", {
@@ -59,28 +87,28 @@ export default function DashboardView({
   };
 
   return (
-    <div id="dashboard-view" className="space-y-8">
+    <div id="dashboard-view" className="space-y-6 sm:space-y-8">
       {/* Welcome Banner */}
-      <div id="dashboard-banner" className="flex flex-col md:flex-row md:items-center md:justify-between bg-natural-primary p-8 rounded-[32px] border border-natural-hover text-white shadow-sm">
+      <div id="dashboard-banner" className="flex flex-col md:flex-row md:items-center md:justify-between bg-natural-primary p-5 sm:p-8 rounded-[24px] sm:rounded-[32px] border border-natural-hover text-white shadow-sm">
         <div className="space-y-1">
           <span className="text-[10px] font-bold tracking-[0.2em] text-natural-muted uppercase">Hags Flora PLC</span>
-          <h2 className="text-2xl font-serif italic text-natural-sand">Welcome to Flora ERP</h2>
-          <p className="text-xs text-natural-muted max-w-lg">
+          <h2 className="text-xl sm:text-2xl font-serif italic text-natural-sand">Welcome to Flora ERP</h2>
+          <p className="text-xs text-natural-muted max-w-lg leading-relaxed">
             Manage your high-end hotel amenity inventory, dispatch stock orders, and draft professional quotes instantly.
           </p>
         </div>
-        <div className="mt-4 md:mt-0 flex gap-3 shrink-0">
+        <div className="mt-4 md:mt-0 flex flex-wrap gap-2.5 sm:gap-3 shrink-0">
           <button 
             id="quick-add-product"
             onClick={onAddProductClick}
-            className="px-5 py-2.5 bg-white hover:bg-natural-light text-natural-dark rounded-full text-xs font-semibold transition flex items-center gap-2 cursor-pointer shadow-sm border border-natural-border"
+            className="px-4 sm:px-5 py-2 sm:py-2.5 bg-white hover:bg-natural-light text-natural-dark rounded-full text-xs font-semibold transition flex items-center gap-1.5 sm:gap-2 cursor-pointer shadow-sm border border-natural-border"
           >
             Add Product <Plus className="h-3.5 w-3.5" />
           </button>
           <button 
             id="quick-new-quote"
             onClick={() => onNavigate("quotations")}
-            className="px-5 py-2.5 bg-natural-accent hover:opacity-90 text-white rounded-full text-xs font-semibold transition-opacity flex items-center gap-2 cursor-pointer shadow-sm"
+            className="px-4 sm:px-5 py-2 sm:py-2.5 bg-natural-accent hover:opacity-90 text-white rounded-full text-xs font-semibold transition-opacity flex items-center gap-1.5 sm:gap-2 cursor-pointer shadow-sm"
           >
             Create Quotation <Plus className="h-3.5 w-3.5" />
           </button>
@@ -88,13 +116,13 @@ export default function DashboardView({
       </div>
 
       {/* KPI Stats Cards Grid */}
-      <div id="kpi-grid" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div id="kpi-grid" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
         
         {/* KPI 1 */}
-        <div className="bg-white p-6 rounded-[32px] shadow-sm border border-natural-border flex flex-col justify-between">
+        <div className="bg-white p-4 sm:p-6 rounded-[24px] sm:rounded-[32px] shadow-sm border border-natural-border flex flex-col justify-between">
           <div>
             <p className="text-[10px] uppercase tracking-wider text-natural-muted font-bold mb-1">Catalog items</p>
-            <h3 className="text-2xl font-serif text-natural-dark">{stats.totalProducts} active</h3>
+            <h3 className="text-xl sm:text-2xl font-serif text-natural-dark">{stats.totalProducts} active</h3>
           </div>
           <div className="mt-4 h-1 w-full bg-natural-light rounded-full overflow-hidden">
             <div className="bg-natural-accent h-full w-3/4"></div>
@@ -102,10 +130,10 @@ export default function DashboardView({
         </div>
 
         {/* KPI 2 */}
-        <div className={`bg-white p-6 rounded-[32px] shadow-sm border flex flex-col justify-between ${stats.lowStockItems > 0 ? 'border-red-200 bg-red-50/5' : 'border-natural-border'}`}>
+        <div className={`bg-white p-4 sm:p-6 rounded-[24px] sm:rounded-[32px] shadow-sm border flex flex-col justify-between ${stats.lowStockItems > 0 ? 'border-red-200 bg-red-50/5' : 'border-natural-border'}`}>
           <div>
             <p className="text-[10px] uppercase tracking-wider text-red-500 font-bold mb-1">Low Stock alerts</p>
-            <h3 className="text-2xl font-serif text-natural-dark">
+            <h3 className="text-xl sm:text-2xl font-serif text-natural-dark">
               {stats.lowStockItems} {stats.lowStockItems === 1 ? 'item' : 'items'}
             </h3>
           </div>
@@ -121,19 +149,19 @@ export default function DashboardView({
         </div>
 
         {/* KPI 3 */}
-        <div className="bg-white p-6 rounded-[32px] shadow-sm border border-natural-border flex flex-col justify-between">
+        <div className="bg-white p-4 sm:p-6 rounded-[24px] sm:rounded-[32px] shadow-sm border border-natural-border flex flex-col justify-between">
           <div>
             <p className="text-[10px] uppercase tracking-wider text-natural-accent font-bold mb-1">Accepted sales</p>
-            <h3 className="text-xl font-serif text-natural-dark font-mono truncate">{formatCurrency(stats.quoteValueAccepted)}</h3>
+            <h3 className="text-lg sm:text-xl font-serif text-natural-dark font-mono truncate">{formatCurrency(stats.quoteValueAccepted)}</h3>
           </div>
           <p className="text-[10px] mt-2 text-natural-muted">Closed pipeline contracts</p>
         </div>
 
         {/* KPI 4 */}
-        <div className="bg-white p-6 rounded-[32px] shadow-sm border border-natural-border flex flex-col justify-between">
+        <div className="bg-white p-4 sm:p-6 rounded-[24px] sm:rounded-[32px] shadow-sm border border-natural-border flex flex-col justify-between">
           <div>
             <p className="text-[10px] uppercase tracking-wider text-natural-muted font-bold mb-1">Pipeline draft value</p>
-            <h3 className="text-xl font-serif text-natural-dark font-mono truncate">{formatCurrency(stats.quoteValuePending)}</h3>
+            <h3 className="text-lg sm:text-xl font-serif text-natural-dark font-mono truncate">{formatCurrency(stats.quoteValuePending)}</h3>
           </div>
           <p className="text-[10px] mt-2 text-natural-muted">Pending corporate review</p>
         </div>
@@ -141,15 +169,89 @@ export default function DashboardView({
       </div>
 
       {/* Main Charts & Actionable Bento Grid */}
-      <Suspense fallback={<div className="p-8 text-sm text-slate-500">Loading dashboard charts...</div>}>
-        <DashboardCharts
-          stats={stats}
-          products={products}
-          quotes={quotes}
-          onNavigate={onNavigate}
-          onAddProductClick={onAddProductClick}
-        />
-      </Suspense>
+      <div id="bento-layout-grid" className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        
+        {/* Chart 1: Sales Quotation Pipeline */}
+        <div className="lg:col-span-2 bg-white p-6 rounded-[32px] border border-natural-border shadow-sm flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h3 className="font-serif text-lg text-natural-dark">Quotation Pipeline Analysis</h3>
+              <p className="text-xs text-natural-muted">Total offer values grouped by state</p>
+            </div>
+            <span className="text-[10px] font-bold bg-natural-light px-3 py-1 rounded-full text-natural-accent">SALES PIPELINE</span>
+          </div>
+          
+          <div className="h-64 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={chartData} margin={{ top: 10, right: 10, left: 10, bottom: 5 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F0EFEA" />
+                <XAxis dataKey="name" stroke="#A5A58D" fontSize={11} tickLine={false} />
+                <YAxis 
+                  stroke="#A5A58D" 
+                  fontSize={11} 
+                  tickLine={false} 
+                  tickFormatter={(val) => val >= 1000 ? `${(val/1000).toFixed(0)}k` : val}
+                />
+                <Tooltip 
+                  formatter={(val: number) => [formatCurrency(val), "Total Offer"]}
+                  contentStyle={{ background: "#2C3327", border: "none", borderRadius: "12px", color: "#fff" }}
+                />
+                <Bar dataKey="value" radius={[8, 8, 0, 0]} maxBarSize={50}>
+                  {chartData.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={entry.color} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        {/* Chart 2: Category volume */}
+        <div className="bg-white p-6 rounded-[32px] border border-natural-border shadow-sm flex flex-col justify-between">
+          <div className="mb-4">
+            <h3 className="font-serif text-lg text-natural-dark">Inventory Distribution</h3>
+            <p className="text-xs text-natural-muted">Current stock units by category</p>
+          </div>
+
+          <div className="h-44 w-full flex items-center justify-center">
+            {categoryData.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={categoryData}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={50}
+                    outerRadius={70}
+                    paddingAngle={3}
+                    dataKey="value"
+                  >
+                    {categoryData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip formatter={(val) => [`${val} units`, "StockVolume"]} />
+                </PieChart>
+              </ResponsiveContainer>
+            ) : (
+              <p className="text-xs text-natural-muted">No stock data available</p>
+            )}
+          </div>
+
+          <div className="space-y-1.5 mt-2 max-h-32 overflow-y-auto pr-1">
+            {categoryData.map((item, idx) => (
+              <div key={item.name} className="flex items-center justify-between text-xs">
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: COLORS[idx % COLORS.length] }}></span>
+                  <span className="text-natural-dark truncate max-w-[130px] font-medium">{item.name}</span>
+                </div>
+                <span className="font-mono font-bold text-natural-accent">{item.value} units</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+      </div>
 
       {/* Low Stock Alerts & Actionable Quick Restock List */}
       <div id="alert-ledger-grid" className="grid grid-cols-1 lg:grid-cols-3 gap-8">

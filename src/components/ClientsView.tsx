@@ -130,11 +130,11 @@ export default function ClientsView({ clients, onAddClient }: ClientsViewProps) 
 
       {/* Modal Dialog */}
       {isOpen && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-[32px] w-full max-w-md overflow-hidden shadow-2xl border border-natural-border animate-in fade-in zoom-in-95 duration-150">
-            <div className="p-6 bg-natural-primary text-white flex items-center justify-between border-b border-natural-hover">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-2 sm:p-4">
+          <div className="bg-white rounded-[24px] sm:rounded-[32px] w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-natural-border animate-in fade-in zoom-in-95 duration-150">
+            <div className="p-4 sm:p-6 bg-natural-primary text-white flex items-center justify-between border-b border-natural-hover shrink-0">
               <div className="space-y-1">
-                <h3 className="font-serif text-lg text-natural-sand">Register Client Hotel</h3>
+                <h3 className="font-serif text-base sm:text-lg text-natural-sand">Register Client Hotel</h3>
                 <p className="text-[10px] text-natural-muted uppercase tracking-wider">Add corporate hotel properties for streamlined pricing and logistics.</p>
               </div>
               <button onClick={() => setIsOpen(false)} className="text-natural-sand hover:text-white cursor-pointer p-1.5 rounded-xl hover:bg-natural-hover">
@@ -142,7 +142,7 @@ export default function ClientsView({ clients, onAddClient }: ClientsViewProps) 
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="p-6 space-y-4">
+            <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1">
               <div>
                 <label className="block text-[10px] font-bold text-natural-muted uppercase tracking-wider mb-1">Hotel/Company Name</label>
                 <input

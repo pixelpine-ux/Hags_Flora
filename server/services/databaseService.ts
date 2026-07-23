@@ -17,10 +17,6 @@ export const INITIAL_DATABASE: ERPDatabase = {
 let dbCache: ERPDatabase = INITIAL_DATABASE;
 let isFirestoreConnected = false;
 
-function isValidFirestoreConfig(config: any): config is { projectId: string; firestoreDatabaseId: string; apiKey: string } {
-  return !!config && typeof config.projectId === "string" && config.projectId.trim() !== "" && typeof config.apiKey === "string" && config.apiKey.trim() !== "" && typeof config.firestoreDatabaseId === "string" && config.firestoreDatabaseId.trim() !== "";
-}
-
 // Read firebase-applet-config.json
 const configPath = path.join(process.cwd(), "firebase-applet-config.json");
 let firebaseConfig: any = null;
@@ -39,15 +35,6 @@ if (!firebaseConfig && process.env.FIREBASE_API_KEY) {
     firestoreDatabaseId: process.env.FIREBASE_DATABASE_ID || "(default)",
     apiKey: process.env.FIREBASE_API_KEY
   };
-}
-
-if (!isValidFirestoreConfig(firebaseConfig)) {
-  if (firebaseConfig) {
-    console.warn("Invalid Firestore configuration detected; skipping Firestore connection and using local file fallback.");
-  } else {
-    console.log("No Firestore configuration found; using local file data fallback.");
-  }
-  firebaseConfig = null;
 }
 
 // REST serialization/deserialization helpers
