@@ -103,6 +103,22 @@ export default function App() {
         return;
       }
 
+      // 60-Second session timeout check on initial app startup/re-open
+      const lastActiveStr = localStorage.getItem("hags_flora_last_active_time");
+      if (lastActiveStr) {
+        const lastActive = parseInt(lastActiveStr, 10);
+        if (!isNaN(lastActive) && Date.now() - lastActive >= 60000) {
+          localStorage.removeItem("hags_flora_session_token");
+          localStorage.removeItem("hags_flora_user_profile");
+          localStorage.removeItem("hags_flora_authenticated");
+          localStorage.removeItem("hags_flora_last_active_time");
+          sessionStorage.setItem("hags_flora_timeout_notice", "Your session timed out after 60 seconds of background pause or inactivity. Please log in again.");
+          setIsAuthenticated(false);
+          setLoading(false);
+          return;
+        }
+      }
+
       try {
         const res = await fetch("/api/auth/verify", {
           method: "POST",
@@ -123,12 +139,14 @@ export default function App() {
           };
           localStorage.setItem("hags_flora_user_profile", JSON.stringify(updatedProfile));
           localStorage.setItem("hags_flora_authenticated", "true");
+          localStorage.setItem("hags_flora_last_active_time", Date.now().toString());
           setProfile(updatedProfile);
           setIsAuthenticated(true);
         } else {
           localStorage.removeItem("hags_flora_session_token");
           localStorage.removeItem("hags_flora_user_profile");
           localStorage.removeItem("hags_flora_authenticated");
+          localStorage.removeItem("hags_flora_last_active_time");
           setIsAuthenticated(false);
         }
       } catch (err) {
@@ -479,6 +497,7 @@ export default function App() {
   ].filter(n => !dismissedNotifications.includes(n.id));
 
   const handleAuthSuccess = () => {
+    localStorage.setItem("hags_flora_last_active_time", Date.now().toString());
     const saved = localStorage.getItem("hags_flora_user_profile");
     if (saved) {
       try {
@@ -497,7 +516,7 @@ export default function App() {
     setIsAuthenticated(true);
   };
 
-  const handleLogout = async () => {
+  const handleLogout = async (reason?: string) => {
     const token = localStorage.getItem("hags_flora_session_token");
     if (token) {
       try {
@@ -515,9 +534,79 @@ export default function App() {
     localStorage.removeItem("hags_flora_session_token");
     localStorage.removeItem("hags_flora_user_profile");
     localStorage.removeItem("hags_flora_authenticated");
+    localStorage.removeItem("hags_flora_last_active_time");
+    if (reason) {
+      sessionStorage.setItem("hags_flora_timeout_notice", reason);
+    }
     setIsAuthenticated(false);
     setIsProfileOpen(false);
   };
+
+  // 60-Second Inactivity & App Background Session Timeout Monitor
+  useEffect(() => {
+    if (!isAuthenticated) return;
+
+    const TIMEOUT_MS = 60000; // 60 seconds
+
+    const updateLastActive = () => {
+      localStorage.setItem("hags_flora_last_active_time", Date.now().toString());
+    };
+
+    updateLastActive();
+
+    let throttleTimer: NodeJS.Timeout | null = null;
+    const handleUserActivity = () => {
+      if (!throttleTimer) {
+        updateLastActive();
+        throttleTimer = setTimeout(() => {
+          throttleTimer = null;
+        }, 1000);
+      }
+    };
+
+    const activityEvents = ["pointerdown", "keydown", "touchstart", "scroll", "mousemove"];
+    activityEvents.forEach(evt => {
+      window.addEventListener(evt, handleUserActivity, { passive: true });
+    });
+
+    const checkSessionTimeout = () => {
+      const lastActiveStr = localStorage.getItem("hags_flora_last_active_time");
+      if (!lastActiveStr) return;
+      const lastActive = parseInt(lastActiveStr, 10);
+      if (isNaN(lastActive)) return;
+
+      if (Date.now() - lastActive >= TIMEOUT_MS) {
+        handleLogout("Your session timed out after 60 seconds of background pause or inactivity. Please log in again.");
+      }
+    };
+
+    // Periodically verify session timeout every second
+    const interval = setInterval(checkSessionTimeout, 1000);
+
+    // Re-verify immediately when coming back from background / switching tabs
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === "visible") {
+        checkSessionTimeout();
+      } else {
+        updateLastActive();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+    window.addEventListener("focus", handleVisibilityOrFocus);
+    window.addEventListener("pagehide", updateLastActive);
+
+    return () => {
+      activityEvents.forEach(evt => {
+        window.removeEventListener(evt, handleUserActivity);
+      });
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+      window.removeEventListener("focus", handleVisibilityOrFocus);
+      window.removeEventListener("pagehide", updateLastActive);
+      clearInterval(interval);
+      if (throttleTimer) clearTimeout(throttleTimer);
+    };
+  }, [isAuthenticated]);
 
   if (!isAuthenticated) {
     return <PasscodeGate onSuccess={handleAuthSuccess} />;

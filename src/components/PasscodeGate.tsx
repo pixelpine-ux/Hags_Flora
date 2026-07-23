@@ -39,6 +39,16 @@ export default function PasscodeGate({ onSuccess }: PasscodeGateProps) {
   const [time, setTime] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [actionSuccess, setActionSuccess] = useState(false);
+  const [timeoutNotice, setTimeoutNotice] = useState<string | null>(null);
+
+  // Check for session timeout notice on mount
+  useEffect(() => {
+    const notice = sessionStorage.getItem("hags_flora_timeout_notice");
+    if (notice) {
+      setTimeoutNotice(notice);
+      sessionStorage.removeItem("hags_flora_timeout_notice");
+    }
+  }, []);
 
   // Keep a digital clock updated
   useEffect(() => {
@@ -315,6 +325,16 @@ export default function PasscodeGate({ onSuccess }: PasscodeGateProps) {
                   Sign in to authorize your role and access product listings, pricing quotes, and stock ledgers.
                 </p>
               </div>
+
+              {timeoutNotice && (
+                <div className="flex items-start gap-2.5 text-xs text-amber-900 bg-amber-50 border border-amber-200 p-3 rounded-2xl text-left leading-relaxed animate-in fade-in duration-200">
+                  <Clock className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+                  <div>
+                    <p className="font-bold text-[10px] uppercase tracking-wider text-amber-800">Session Timed Out (60s)</p>
+                    <p className="text-[10px] text-amber-700/90 mt-0.5">{timeoutNotice}</p>
+                  </div>
+                </div>
+              )}
 
               <form onSubmit={handleLogin} noValidate className="space-y-3.5">
                 <div className="space-y-3">

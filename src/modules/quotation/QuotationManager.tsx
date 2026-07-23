@@ -850,18 +850,20 @@ export default function QuotationManager({
       {/* 2. Modal Dialog: Corporate Print Preview Receipt */}
       {/* ======================================================== */}
       {isPreviewOpen && activeQuote && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-[32px] w-full max-w-3xl overflow-hidden shadow-2xl border border-natural-border animate-in fade-in zoom-in-95 duration-150 my-8">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+          <div className="bg-white rounded-[20px] sm:rounded-[32px] w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl border border-natural-border animate-in fade-in zoom-in-95 duration-150 my-2 sm:my-8">
             
             {/* Action Bar */}
-            <div className="p-4 bg-natural-primary text-white flex items-center justify-between print:hidden shrink-0">
-              <span className="text-[10px] font-bold font-mono text-natural-sand tracking-widest uppercase">Official corporate preview</span>
+            <div className="p-3.5 sm:p-4 bg-natural-primary text-white flex items-center justify-between print:hidden shrink-0">
+              <span className="text-[10px] font-bold font-mono text-natural-sand tracking-widest uppercase truncate max-w-[200px] sm:max-w-none">
+                Corporate Quotation Preview
+              </span>
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => window.print()}
-                  className="px-4 py-2 bg-natural-accent hover:opacity-90 text-white rounded-full text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shadow-sm"
+                  className="px-3 sm:px-4 py-1.5 sm:py-2 bg-natural-accent hover:opacity-90 text-white rounded-full text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shadow-sm"
                 >
-                  <Printer className="h-3.5 w-3.5" /> Print / PDF Export
+                  <Printer className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Print / PDF Export</span><span className="sm:hidden">Print</span>
                 </button>
                 <button onClick={() => setIsPreviewOpen(false)} className="text-natural-sand hover:text-white cursor-pointer p-1.5 hover:bg-natural-hover rounded-xl">
                   <X className="h-4 w-4" />
@@ -870,27 +872,27 @@ export default function QuotationManager({
             </div>
 
             {/* Print Area */}
-            <div id="print-area" className="p-10 space-y-8 bg-white text-natural-dark font-sans print:p-0">
+            <div id="print-area" className="p-4 sm:p-10 space-y-6 sm:space-y-8 bg-white text-natural-dark font-sans print:p-0 overflow-y-auto flex-1">
               
               {/* Header block */}
-              <div className="flex justify-between items-start border-b border-natural-border-light pb-6">
+              <div className="flex flex-col sm:flex-row sm:justify-between items-start gap-4 border-b border-natural-border-light pb-4 sm:pb-6">
                 <div>
-                  <h1 className="text-2xl font-serif italic text-natural-primary tracking-tight">Hags Flora</h1>
+                  <h1 className="text-xl sm:text-2xl font-serif italic text-natural-primary tracking-tight">Hags Flora</h1>
                   <p className="text-[9px] text-natural-muted font-bold tracking-[0.2em] uppercase mt-1">Hotel Amenities & Hospitality Supplies PLC</p>
                   
-                  <div className="text-[10px] text-natural-muted space-y-0.5 mt-4 leading-relaxed">
+                  <div className="text-[10px] text-natural-muted space-y-0.5 mt-2 sm:mt-4 leading-relaxed">
                     <p>Bole Sub City, Woreda 03, Addis Ababa, Ethiopia</p>
                     <p>Phone: +251-11-661-0011 | Email: sales@hagsflora.com</p>
                     <p>TIN: 1000760922570</p>
                   </div>
                 </div>
 
-                <div className="text-right">
-                  <span className="text-2xl font-serif tracking-widest uppercase text-natural-muted italic">QUOTATION</span>
-                  <span className="font-mono text-xs font-bold text-natural-accent bg-natural-light border border-natural-border px-2.5 py-1 rounded-lg block mt-2 text-right w-fit ml-auto">
+                <div className="text-left sm:text-right w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-natural-border-light">
+                  <span className="text-xl sm:text-2xl font-serif tracking-widest uppercase text-natural-muted italic block">QUOTATION</span>
+                  <span className="font-mono text-xs font-bold text-natural-accent bg-natural-light border border-natural-border px-2.5 py-1 rounded-lg inline-block sm:block mt-2 sm:ml-auto">
                     {activeQuote.quoteNumber}
                   </span>
-                  <div className="text-[11px] text-natural-muted space-y-0.5 mt-4">
+                  <div className="text-[10px] sm:text-[11px] text-natural-muted space-y-0.5 mt-2 sm:mt-4">
                     <p>Date: <strong>{new Date(activeQuote.date).toLocaleDateString()}</strong></p>
                     <p>Valid Until: <strong>{new Date(activeQuote.validUntil).toLocaleDateString()}</strong></p>
                   </div>
@@ -898,14 +900,14 @@ export default function QuotationManager({
               </div>
 
               {/* Client block */}
-              <div className="grid grid-cols-2 gap-8 text-xs">
-                <div className="bg-natural-light p-4 rounded-2xl border border-natural-border-light space-y-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-8 text-xs">
+                <div className="bg-natural-light p-3.5 sm:p-4 rounded-2xl border border-natural-border-light space-y-1">
                   <span className="text-[9px] font-bold text-natural-muted uppercase tracking-wider">Prepared For Client:</span>
                   <p className="font-serif font-bold text-natural-primary text-sm">{activeQuote.clientName}</p>
                   <p className="text-natural-muted">Corporate Procurement Department</p>
                   <p className="text-natural-muted font-mono text-[10px] opacity-70">Ref ID: {activeQuote.clientId}</p>
                 </div>
-                <div className="bg-natural-light p-4 rounded-2xl border border-natural-border-light space-y-1">
+                <div className="bg-natural-light p-3.5 sm:p-4 rounded-2xl border border-natural-border-light space-y-1">
                   <span className="text-[9px] font-bold text-natural-muted uppercase tracking-wider">Payment Terms:</span>
                   <p className="font-bold text-natural-primary">Bank Transfer / Corporate Credit</p>
                   <p className="text-natural-muted">Subject to standard delivery timeline.</p>
@@ -915,40 +917,42 @@ export default function QuotationManager({
 
               {/* Items list */}
               <div className="space-y-2">
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead>
-                    <tr className="bg-natural-primary text-white text-[9px] font-bold uppercase tracking-wider">
-                      <th className="p-3 pl-4 rounded-l-xl">Product SKU</th>
-                      <th className="p-3">Item Specification</th>
-                      <th className="p-3 text-center" style={{ width: "80px" }}>Qty</th>
-                      <th className="p-3 text-right" style={{ width: "120px" }}>Unit Price</th>
-                      <th className="p-3 text-right pr-4 rounded-r-xl" style={{ width: "120px" }}>Total (ETB)</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-natural-border-light">
-                    {activeQuote.items.map((item, idx) => (
-                      <tr key={idx} className="hover:bg-natural-light/20">
-                        <td className="p-3 pl-4 font-mono font-bold text-natural-muted">{item.sku}</td>
-                        <td className="p-3 font-serif font-medium text-natural-dark">{item.productName}</td>
-                        <td className="p-3 text-center font-mono text-natural-dark">{item.quantity}</td>
-                        <td className="p-3 text-right font-mono text-natural-dark">{formatCurrency(item.unitPrice)}</td>
-                        <td className="p-3 text-right pr-4 font-mono font-bold text-natural-dark">{formatCurrency(item.totalPrice)}</td>
+                <div className="overflow-x-auto -mx-2 px-2">
+                  <table className="w-full text-left text-xs border-collapse min-w-[500px] sm:min-w-0">
+                    <thead>
+                      <tr className="bg-natural-primary text-white text-[9px] font-bold uppercase tracking-wider">
+                        <th className="p-2.5 sm:p-3 pl-3 sm:pl-4 rounded-l-xl">SKU</th>
+                        <th className="p-2.5 sm:p-3">Specification</th>
+                        <th className="p-2.5 sm:p-3 text-center" style={{ width: "70px" }}>Qty</th>
+                        <th className="p-2.5 sm:p-3 text-right" style={{ width: "110px" }}>Unit Price</th>
+                        <th className="p-2.5 sm:p-3 text-right pr-3 sm:pr-4 rounded-r-xl" style={{ width: "110px" }}>Total (ETB)</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-natural-border-light">
+                      {activeQuote.items.map((item, idx) => (
+                        <tr key={idx} className="hover:bg-natural-light/20">
+                          <td className="p-2.5 sm:p-3 pl-3 sm:pl-4 font-mono font-bold text-natural-muted">{item.sku}</td>
+                          <td className="p-2.5 sm:p-3 font-serif font-medium text-natural-dark">{item.productName}</td>
+                          <td className="p-2.5 sm:p-3 text-center font-mono text-natural-dark">{item.quantity}</td>
+                          <td className="p-2.5 sm:p-3 text-right font-mono text-natural-dark">{formatCurrency(item.unitPrice)}</td>
+                          <td className="p-2.5 sm:p-3 text-right pr-3 sm:pr-4 font-mono font-bold text-natural-dark">{formatCurrency(item.totalPrice)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
 
               {/* Bottom calculations */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-6 pt-4 border-t border-natural-border-light">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-6 pt-4 border-t border-natural-border-light">
                 <div className="md:col-span-7 space-y-2">
                   <span className="text-[9px] font-bold text-natural-muted uppercase tracking-wider">Special Terms & Conditions:</span>
-                  <p className="text-xs text-natural-muted leading-relaxed bg-natural-light/60 p-4 rounded-2xl border border-natural-border-light">
+                  <p className="text-xs text-natural-muted leading-relaxed bg-natural-light/60 p-3 sm:p-4 rounded-2xl border border-natural-border-light">
                     {activeQuote.notes || "No special conditions noted."}
                   </p>
                 </div>
 
-                <div className="md:col-span-5 text-xs space-y-2.5">
+                <div className="md:col-span-5 text-xs space-y-2.5 bg-natural-light/30 p-3.5 sm:p-0 rounded-2xl sm:rounded-none border sm:border-0 border-natural-border-light">
                   <div className="flex justify-between">
                     <span className="text-natural-muted">Subtotal:</span>
                     <span className="font-mono font-bold text-natural-dark">{formatCurrency(activeQuote.subtotal)}</span>
@@ -965,19 +969,19 @@ export default function QuotationManager({
                   </div>
                   <div className="pt-2.5 border-t border-natural-border flex justify-between items-baseline text-sm font-bold text-natural-dark">
                     <span className="font-bold uppercase tracking-wider text-xs">Grand Total:</span>
-                    <span className="font-mono text-lg font-bold text-natural-accent">{formatCurrency(activeQuote.total)}</span>
+                    <span className="font-mono text-base sm:text-lg font-bold text-natural-accent">{formatCurrency(activeQuote.total)}</span>
                   </div>
                 </div>
               </div>
 
               {/* Signatures */}
-              <div className="grid grid-cols-2 gap-12 pt-16 border-t border-natural-border-light text-xs">
-                <div className="text-center space-y-4">
-                  <div className="border-b border-natural-border w-48 mx-auto h-8"></div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 sm:gap-12 pt-8 sm:pt-16 border-t border-natural-border-light text-xs">
+                <div className="text-center space-y-3">
+                  <div className="border-b border-natural-border w-40 sm:w-48 mx-auto h-8"></div>
                   <span className="text-[9px] font-bold text-natural-muted uppercase tracking-wider">Authorized Signature</span>
                 </div>
-                <div className="text-center space-y-4">
-                  <div className="border-b border-natural-border w-48 mx-auto h-8"></div>
+                <div className="text-center space-y-3">
+                  <div className="border-b border-natural-border w-40 sm:w-48 mx-auto h-8"></div>
                   <span className="text-[9px] font-bold text-natural-muted uppercase tracking-wider">Customer Approval & Stamp</span>
                 </div>
               </div>
@@ -985,11 +989,11 @@ export default function QuotationManager({
             </div>
 
             {/* Footer */}
-            <div className="p-4 bg-natural-light/50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 text-center text-[10px] text-natural-muted border-t border-natural-border-light print:hidden shrink-0">
-              <span>Receipt generated by HAGS FLORA ERP. All pricing are in Ethiopian Birr (ETB).</span>
+            <div className="p-3 sm:p-4 bg-natural-light/50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-center text-[10px] text-natural-muted border-t border-natural-border-light print:hidden shrink-0">
+              <span className="leading-tight">Receipt generated by HAGS FLORA ERP in Ethiopian Birr (ETB).</span>
               <button
                 onClick={() => setIsPreviewOpen(false)}
-                className="px-5 py-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-full text-xs font-semibold transition cursor-pointer"
+                className="w-full sm:w-auto px-5 py-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-full text-xs font-semibold transition cursor-pointer"
               >
                 Close / Return to Quotations
               </button>
