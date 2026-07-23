@@ -892,7 +892,11 @@ export default function App() {
                           const token = localStorage.getItem("hags_flora_session_token");
                           if (token) {
                             try {
-                                await fetch(apiPath("/api/auth/delete-profile"), {
+                              await fetch(apiPath("/api/auth/delete-profile"), {
+                                method: "POST",
+                                headers: {
+                                  "Content-Type": "application/json",
+                                  Authorization: `Bearer ${token}`
                                 }
                               });
                             } catch (err) {
