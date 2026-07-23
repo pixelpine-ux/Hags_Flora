@@ -17,9 +17,14 @@ import authRoutes from "./server/routes/authRoutes.js";
 dotenv.config();
 
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT || 3000);
+const HOST = process.env.HOST || "0.0.0.0";
 
 app.use(express.json());
+
+app.get("/health", (req, res) => {
+  res.status(200).json({ status: "ok", env: process.env.NODE_ENV || "development", port: PORT });
+});
 
 // Register API Routes
 app.use("/api/auth", authRoutes);
@@ -51,8 +56,17 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
+  const server = app.listen(PORT, HOST, () => {
     console.log(`Hags Flora ERP server running on http://localhost:${PORT} in ${process.env.NODE_ENV || 'development'} mode`);
+  });
+
+  server.on("error", (error: any) => {
+    if (error && error.code === "EADDRINUSE") {
+      console.error(`Port ${PORT} is already in use. Set PORT to a free port or stop the other server.`);
+    } else {
+      console.error("Server error:", error);
+    }
+    process.exit(1);
   });
 }
 

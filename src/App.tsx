@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, lazy, Suspense } from "react";
 import { 
   Building2, 
   User, 
@@ -10,13 +10,13 @@ import {
   Menu
 } from "lucide-react";
 import Sidebar from "./components/Sidebar";
-import DashboardView from "./components/DashboardView";
-import InventoryManager from "./modules/inventory/InventoryManager";
-import QuotationManager from "./modules/quotation/QuotationManager";
-import ClientsView from "./components/ClientsView";
-import SuppliersView from "./components/SuppliersView";
-import StockLogsView from "./components/StockLogsView";
-import CalendarReportsView from "./components/CalendarReportsView";
+const DashboardView = lazy(() => import("./components/DashboardView"));
+const InventoryManager = lazy(() => import("./modules/inventory/InventoryManager"));
+const QuotationManager = lazy(() => import("./modules/quotation/QuotationManager"));
+const ClientsView = lazy(() => import("./components/ClientsView"));
+const SuppliersView = lazy(() => import("./components/SuppliersView"));
+const StockLogsView = lazy(() => import("./components/StockLogsView"));
+const CalendarReportsView = lazy(() => import("./components/CalendarReportsView"));
 import PasscodeGate from "./components/PasscodeGate";
 
 import { 

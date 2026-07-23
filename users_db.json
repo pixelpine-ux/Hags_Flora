@@ -1,0 +1,26 @@
+{
+  "users": {
+    "smoketest@example.com": {
+      "email": "smoketest@example.com",
+      "fullName": "Smoke Test User",
+      "role": "Inventory Officer",
+      "passwordHash": "fc0a23f958b96f798511564c626e6c526eb407e3a9647d99ade435cb6fa14fbd7e798435a047a33ce19dedd0567745722632af29d414bbc323d1462c5168c066",
+      "passwordSalt": "ccf87ef8cc9c22c9cda2345a1282fd10",
+      "createdAt": "2026-07-23T06:16:27.218Z"
+    }
+  },
+  "sessions": {
+    "10ad7033ca1a52059fbebc6d9daa31c04ff956d416589df78dfb007442ba9bc5": {
+      "email": "smoketest@example.com",
+      "fullName": "Smoke Test User",
+      "role": "Inventory Officer",
+      "expiresAt": 1784873788237
+    },
+    "48b86350d8d86c105ba838998110d9661554dc36743b3c9e0607066f56c8ed8b": {
+      "email": "smoketest@example.com",
+      "fullName": "Smoke Test User",
+      "role": "Inventory Officer",
+      "expiresAt": 1784873788604
+    }
+  }
+}
