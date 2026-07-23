@@ -10,6 +10,7 @@ import {
   Menu
 } from "lucide-react";
 import Sidebar from "./components/Sidebar";
+import { apiPath } from "./api";
 const DashboardView = lazy(() => import("./components/DashboardView"));
 const InventoryManager = lazy(() => import("./modules/inventory/InventoryManager"));
 const QuotationManager = lazy(() => import("./modules/quotation/QuotationManager"));
@@ -104,7 +105,7 @@ export default function App() {
       }
 
       try {
-        const res = await fetch("/api/auth/verify", {
+        const res = await fetch(apiPath("/api/auth/verify"), {
           method: "POST",
           headers: { 
             "Content-Type": "application/json",
@@ -152,12 +153,12 @@ export default function App() {
 
     try {
       const [pRes, cRes, sRes, qRes, lRes, statRes] = await Promise.all([
-        fetch("/api/products", { headers }),
-        fetch("/api/clients", { headers }),
-        fetch("/api/suppliers", { headers }),
-        fetch("/api/quotes", { headers }),
-        fetch("/api/stock-logs", { headers }),
-        fetch("/api/dashboard-stats", { headers })
+        fetch(apiPath("/api/products"), { headers }),
+        fetch(apiPath("/api/clients"), { headers }),
+        fetch(apiPath("/api/suppliers"), { headers }),
+        fetch(apiPath("/api/quotes"), { headers }),
+        fetch(apiPath("/api/stock-logs"), { headers }),
+        fetch(apiPath("/api/dashboard-stats"), { headers })
       ]);
 
       if (!pRes.ok || !cRes.ok || !sRes.ok || !qRes.ok || !lRes.ok || !statRes.ok) {
@@ -195,7 +196,7 @@ export default function App() {
   const syncStats = async () => {
     const token = localStorage.getItem("hags_flora_session_token");
     try {
-      const res = await fetch("/api/dashboard-stats", {
+      const res = await fetch(apiPath("/api/dashboard-stats"), {
         headers: {
           "Authorization": `Bearer ${token || ""}`
         }
@@ -216,7 +217,7 @@ export default function App() {
   const handleAddProduct = async (prod: Omit<Product, "id" | "createdAt">) => {
     const token = localStorage.getItem("hags_flora_session_token");
     try {
-      const res = await fetch("/api/products", {
+      const res = await fetch(apiPath("/api/products"), {
         method: "POST",
         headers: { 
           "Content-Type": "application/json",
@@ -235,7 +236,7 @@ export default function App() {
   const handleUpdateProduct = async (id: string, prod: Partial<Product>) => {
     const token = localStorage.getItem("hags_flora_session_token");
     try {
-      const res = await fetch(`/api/products/${id}`, {
+      const res = await fetch(apiPath(`/api/products/${id}`), {
         method: "PUT",
         headers: { 
           "Content-Type": "application/json",
@@ -254,7 +255,7 @@ export default function App() {
   const handleDeleteProduct = async (id: string) => {
     const token = localStorage.getItem("hags_flora_session_token");
     try {
-      const res = await fetch(`/api/products/${id}`, {
+      const res = await fetch(apiPath(`/api/products/${id}`), {
         method: "DELETE",
         headers: {
           "Authorization": `Bearer ${token || ""}`
@@ -271,7 +272,7 @@ export default function App() {
   const handleAdjustStock = async (productId: string, change: number, reason: string) => {
     const token = localStorage.getItem("hags_flora_session_token");
     try {
-      const res = await fetch("/api/products/stock-adjust", {
+      const res = await fetch(apiPath("/api/products/stock-adjust"), {
         method: "POST",
         headers: { 
           "Content-Type": "application/json",
@@ -293,7 +294,7 @@ export default function App() {
   const handleAddQuote = async (quote: Omit<Quote, "id" | "quoteNumber">) => {
     const token = localStorage.getItem("hags_flora_session_token");
     try {
-      const res = await fetch("/api/quotes", {
+      const res = await fetch(apiPath("/api/quotes"), {
         method: "POST",
         headers: { 
           "Content-Type": "application/json",
@@ -315,7 +316,7 @@ export default function App() {
   const handleUpdateQuote = async (id: string, quote: Partial<Quote>) => {
     const token = localStorage.getItem("hags_flora_session_token");
     try {
-      const res = await fetch(`/api/quotes/${id}`, {
+      const res = await fetch(apiPath(`/api/quotes/${id}`), {
         method: "PUT",
         headers: { 
           "Content-Type": "application/json",
@@ -337,7 +338,7 @@ export default function App() {
   const handleAddClient = async (client: Omit<Client, "id">) => {
     const token = localStorage.getItem("hags_flora_session_token");
     try {
-      const res = await fetch("/api/clients", {
+      const res = await fetch(apiPath("/api/clients"), {
         method: "POST",
         headers: { 
           "Content-Type": "application/json",
@@ -356,7 +357,7 @@ export default function App() {
   const handleAddSupplier = async (supplier: Omit<Supplier, "id">) => {
     const token = localStorage.getItem("hags_flora_session_token");
     try {
-      const res = await fetch("/api/suppliers", {
+      const res = await fetch(apiPath("/api/suppliers"), {
         method: "POST",
         headers: { 
           "Content-Type": "application/json",
@@ -501,7 +502,7 @@ export default function App() {
     const token = localStorage.getItem("hags_flora_session_token");
     if (token) {
       try {
-        await fetch("/api/auth/logout", {
+        await fetch(apiPath("/api/auth/logout"), {
           method: "POST",
           headers: { 
             "Content-Type": "application/json",
@@ -891,11 +892,7 @@ export default function App() {
                           const token = localStorage.getItem("hags_flora_session_token");
                           if (token) {
                             try {
-                              await fetch("/api/auth/delete-profile", {
-                                method: "POST",
-                                headers: { 
-                                  "Content-Type": "application/json",
-                                  "Authorization": `Bearer ${token}`
+                                await fetch(apiPath("/api/auth/delete-profile"), {
                                 }
                               });
                             } catch (err) {

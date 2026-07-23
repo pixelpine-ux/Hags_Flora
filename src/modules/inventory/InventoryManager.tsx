@@ -13,6 +13,7 @@ import {
   RotateCcw,
   Printer
 } from "lucide-react";
+import { apiPath } from "../../api";
 import { Product, ProductUnit, Supplier } from "../../types";
 
 interface InventoryManagerProps {
@@ -205,7 +206,7 @@ export default function InventoryManager({
     setAiError("");
     try {
       const token = localStorage.getItem("hags_flora_session_token");
-      const response = await fetch("/api/gemini/assist", {
+      const response = await fetch(apiPath("/api/gemini/assist"), {
         method: "POST",
         headers: { 
           "Content-Type": "application/json",

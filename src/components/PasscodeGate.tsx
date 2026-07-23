@@ -15,6 +15,7 @@ import {
   User
 } from "lucide-react";
 import Logo from "./Logo";
+import { apiPath } from "../api";
 
 interface PasscodeGateProps {
   onSuccess: () => void;
@@ -91,7 +92,7 @@ export default function PasscodeGate({ onSuccess }: PasscodeGateProps) {
     setError(null);
 
     try {
-      const res = await fetch("/api/auth/login", {
+      const res = await fetch(apiPath("/api/auth/login"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -168,7 +169,7 @@ export default function PasscodeGate({ onSuccess }: PasscodeGateProps) {
     setError(null);
 
     try {
-      const res = await fetch("/api/auth/signup", {
+      const res = await fetch(apiPath("/api/auth/signup"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

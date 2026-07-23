@@ -17,6 +17,7 @@ import {
   MinusCircle,
   AlertCircle
 } from "lucide-react";
+import { apiPath } from "../../api";
 import { Quote, Product, Client, QuoteItem, QuoteStatus } from "../../types";
 
 interface QuotationManagerProps {
@@ -235,7 +236,7 @@ export default function QuotationManager({
 
     try {
       const token = localStorage.getItem("hags_flora_session_token");
-      const response = await fetch("/api/gemini/assist", {
+      const response = await fetch(apiPath("/api/gemini/assist"), {
         method: "POST",
         headers: { 
           "Content-Type": "application/json",
