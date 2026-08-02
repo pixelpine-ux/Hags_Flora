@@ -76,11 +76,12 @@ export default function QuotationManager({
     return matchesSearch && matchesStatus;
   });
 
-  // Calculate prices for the currently drafted items
-  const subtotal = quoteItems.reduce((sum, item) => sum + (item.quantity * item.unitPrice), 0);
-  const taxRate = 15; // Ethiopian standard VAT (15%)
-  const taxAmount = Math.max(0, (subtotal - discount) * (taxRate / 100));
-  const total = Math.max(0, subtotal - discount + taxAmount);
+  // Calculate prices for the currently drafted items (prices are VAT inclusive)
+  const grossTotal = quoteItems.reduce((sum, item) => sum + (item.quantity * item.unitPrice), 0);
+  const total = Math.max(0, grossTotal - discount);
+  const taxRate = 15; // Ethiopian standard 15% VAT contained in price
+  const taxAmount = total > 0 ? (total * 15) / 115 : 0;
+  const subtotal = total - taxAmount; // Net total excluding VAT
 
   // Open Create Form
   const handleOpenCreate = () => {
@@ -796,8 +797,8 @@ export default function QuotationManager({
                   {/* Calculations breakdown */}
                   <div className="bg-natural-light/50 p-5 rounded-2xl border border-natural-border-light text-xs space-y-3">
                     <div className="flex justify-between">
-                      <span className="text-natural-muted font-medium">Subtotal</span>
-                      <span className="font-mono font-bold text-natural-dark">{formatCurrency(subtotal)}</span>
+                      <span className="text-natural-muted font-medium">Gross Total (VAT Incl.)</span>
+                      <span className="font-mono font-bold text-natural-dark">{formatCurrency(grossTotal)}</span>
                     </div>
 
                     <div className="flex items-center justify-between gap-4">
@@ -811,13 +812,22 @@ export default function QuotationManager({
                       />
                     </div>
 
-                    <div className="flex justify-between">
-                      <span className="text-natural-muted font-medium">VAT (15% standard)</span>
-                      <span className="font-mono font-bold text-natural-dark">{formatCurrency(taxAmount)}</span>
+                    <div className="pt-2 border-t border-natural-border-light space-y-1.5 text-[11px]">
+                      <div className="flex justify-between text-natural-muted">
+                        <span>Net Subtotal (Excl. VAT)</span>
+                        <span className="font-mono font-semibold">{formatCurrency(subtotal)}</span>
+                      </div>
+                      <div className="flex justify-between text-natural-muted">
+                        <span>Included VAT (15%)</span>
+                        <span className="font-mono font-semibold">{formatCurrency(taxAmount)}</span>
+                      </div>
                     </div>
 
                     <div className="pt-2.5 border-t border-natural-border flex justify-between items-baseline">
-                      <span className="text-natural-dark font-bold text-xs uppercase tracking-wider">Total Estimate</span>
+                      <div>
+                        <span className="text-natural-dark font-bold text-xs uppercase tracking-wider block">Grand Total</span>
+                        <span className="text-[9px] text-natural-muted">VAT Inclusive Price</span>
+                      </div>
                       <span className="font-mono font-extrabold text-base text-natural-accent">{formatCurrency(total)}</span>
                     </div>
                   </div>
